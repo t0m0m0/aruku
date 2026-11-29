@@ -27,6 +27,8 @@ Places / Google Routes への薄いプロキシ（`placesProxy`, `googleWalkProx
 | `timetable_pack_load` | `exactWalkMax` のパック読み込み（`functions/src/timetable-pack/load.ts`。インスタンスごとに起動時と6時間ごと。読めなかったグループがあれば1分後） | `group`（`challenge`\|`permanent`\|`minitokyo3d`）, `status`（`success`\|`missing`\|`failure`）, `loadMs`（下の工程の和）, `readMs`（Storage の読込。ほかのグループの解凍・解析が終わるまで再開できないので、その待ちを含み得る）, `gunzipMs`・`parseMs`（解凍と JSON の解析。読めたときだけ）, `bytes`・`trips`（success のみ）, `reason`（failure のみ。`read`\|`format`） | success→info, それ以外→warn |
 | `timetable_day_compile` | 同上（運行日ごと。`functions/src/timetable-pack/day.ts`） | `serviceDate`, `trips`, `totalMs`（下の工程の和）, `extractMs`（運行日に掛かる便の選び出しと、グループごとのパックの停車を列の配列へ書く時間）, `compileMs`（駅ごとの発車の索引。`compileColumns`）, `neighborsMs`（乗換の近傍）, `heapUsedMB`（組み立て直後のヒープ） | info |
 | `timetable_day_throttled` | 同上（`functions/src/timetable-pack/load.ts`。今日と明日以外の運行日の組み立てを、インスタンスごとに1分1回へ間引いたとき。要求は 503 になる・#506） | `serviceDate`, `status`（`throttled`） | warn |
+| `route_metrics` | `clientLog`（ブラウザが経路検索を1回終えるごと・#562） | `metrics`（入れ子。エンジンの `RouteSearchMetrics` のうち数値・真偽値のフィールドだけ。例: `guidanceMs`, `http`, `boardSearchActivated`。英数字名で128個まで。文字列・配列・null は捨てる） | info |
+| `client_error` | `clientLog`（ブラウザの未捕捉の例外・処理されなかった Promise の拒否・取り消し以外の経路検索の失敗・#562。1ページで10件まで） | `source`（`window_error`\|`unhandled_rejection`\|`route_search`）, `kind`（`route_search` のとき `RouteErrorKind`。ほかは `unknown`）, `name`（例外の型名）, `errorMessage`（サーバー側で URL・数字の並び・ASCII の外の文字を伏せ、200文字で切ったもの） | warn |
 | `rate_limit` | `checkRateLimit` 呼び出し元 | `decision`（`blocked`\|`fail-open`。`allowed`は型上のみ存在し実際には出力されない）, `reason`（`fail-open`のときのみ必ず付く。`config`\|`transient`） | blocked→warn, fail-open→error |
 
 PII: 生IP・検索クエリ・座標・駅名はログに含まれない（`metrics.ts` 冒頭コメント）。

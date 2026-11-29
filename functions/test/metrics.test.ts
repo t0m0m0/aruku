@@ -13,6 +13,7 @@ vi.mock('firebase-functions', () => ({
 
 import {
   logAppCheckDenied,
+  logClientLog,
   logRateLimit,
   logRequestLatency,
   logRequestOutcome,
@@ -293,5 +294,42 @@ describe('logRideDeparture (#553)', () => {
       boardNamed: true,
       alightNamed: false,
     });
+  });
+});
+
+describe('logClientLog (#562)', () => {
+  beforeEach(() => {
+    infoMock.mockReset();
+    writeMock.mockReset();
+  });
+
+  it('route_metrics は metrics を入れ子にして info ログに出す（event を上書きさせない）', () => {
+    logClientLog({ event: 'route_metrics', metrics: { guidanceMs: 120, collapse: true } });
+
+    expect(infoMock).toHaveBeenCalledWith('route_metrics', {
+      event: 'route_metrics',
+      metrics: { guidanceMs: 120, collapse: true },
+    });
+  });
+
+  it('client_error は severity WARNING で、message は errorMessage に入れて出す', () => {
+    logClientLog({
+      event: 'client_error',
+      source: 'route_search',
+      kind: 'timeout',
+      name: 'TimeoutException',
+      message: 'timed out after <n>',
+    });
+
+    expect(writeMock).toHaveBeenCalledWith({
+      severity: 'WARNING',
+      message: 'client_error',
+      event: 'client_error',
+      source: 'route_search',
+      kind: 'timeout',
+      name: 'TimeoutException',
+      errorMessage: 'timed out after <n>',
+    });
+    expect(infoMock).not.toHaveBeenCalled();
   });
 });
