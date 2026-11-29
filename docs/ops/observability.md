@@ -8,7 +8,7 @@
 
 ## 1. 目的と対象範囲
 
-Places / Google Routes への薄いプロキシ（`placesProxy`, `googleWalkProxy`, `googleWalkMatrixProxy`）と時刻表パックを引くエンドポイント（`exactWalkMax`・`rideDepartures`）（いずれも 2nd gen Cloud Functions・`asia-northeast1`）の可用性・レイテンシ・保護機構（App Check・レート制限）の健全性を、構造化ログから機械的に測定・アラートできる状態にする。クライアント側のクラッシュ率は、Web 版に計測手段が無いため今は対象外（§3.5）。
+Places / Google Routes への薄いプロキシ（`placesProxy`, `googleWalkProxy`, `googleWalkMatrixProxy`）と時刻表パックを引くエンドポイント（`exactWalkMax`・`rideDepartures`）（いずれも 2nd gen Cloud Functions・`asia-northeast1`）の可用性・レイテンシ・保護機構（App Check・レート制限）の健全性を、構造化ログから機械的に測定・アラートできる状態にする。クライアント（`apps/web`）の経路検索メトリクスとエラーは、受け口 `clientLog` が同じ構造化ログに書く（§3.5・#562）。
 
 対象外: 個々のユーザー体験としての「ルートが妥当か」。ここではインフラ・上流 API の可観測性のみを扱う。
 
@@ -84,9 +84,27 @@ gcloud logging read 'jsonPayload.event="ride_departure"' --project aruku-app --f
 パックで決めた列車が Transit と同じかどうかは、ここでは分からない。それは再生ベンチの
 `--ride-verify` で見る（`docs/ops/replay-bench.md`）。
 
-### 3.5 クライアントのクラッシュ率（未計測）
+### 3.5 クライアントのエラーと検索メトリクス（#562）
 
-クライアント側のクラッシュ報告。**Web 版（`apps/web`）には未導入**（#158）——撤去した Flutter 版は Firebase Crashlytics で PII フリーのクラッシュ・非致命的エラーを報告していたが、Crashlytics は Web を対象にしない。導入するまでこの指標は計測できない。
+ブラウザは `clientLog` へ、経路検索を1回終えるごとに `route_metrics` を、未捕捉の例外・処理されなかった
+Promise の拒否・取り消し以外の経路検索の失敗ごとに `client_error` を送る（§2）。送るのは本番ビルドだけで、
+App Check のトークンが取れないときは送らない。送信に失敗しても黙って捨て、コンソールには何も出さない。
+撤去した Flutter 版の Crashlytics と違い、クラッシュ（ページの消滅）そのものは数えられない。数えられるのは
+JavaScript の例外まで。
+
+エラーの内訳:
+
+```bash
+gcloud logging read 'jsonPayload.event="client_error"' --project aruku-app --freshness=1d \
+  --format='value(jsonPayload.source,jsonPayload.kind,jsonPayload.name)' --limit 5000 | sort | uniq -c | sort -rn
+```
+
+検索1回の所要の分布（例: Transit の照会にかかった時間）:
+
+```bash
+gcloud logging read 'jsonPayload.event="route_metrics"' --project aruku-app --freshness=1d \
+  --format='value(jsonPayload.metrics.guidanceMs)' --limit 5000 | sort -n
+```
 
 ---
 

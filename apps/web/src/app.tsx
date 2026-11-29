@@ -18,20 +18,33 @@ import { createPlacesService } from './search/places';
 import { createRouteService } from './search/route-service';
 import { browserLocationService } from './location/geolocation';
 import { createAppStore } from './state/store';
+import { createAppClientLog, routeMetricsEvent } from './telemetry/client-log';
+import { installErrorReporting, reportRouteFailures } from './telemetry/reporting';
 
 const appCheck = initializeFirebaseAppCheck();
+
+const clientLog = createAppClientLog({
+  production: import.meta.env.PROD,
+  proxyBaseUrl: appConfig.proxyBaseUrl,
+  tokenProvider: appCheck.tokenProvider,
+});
+installErrorReporting(window, clientLog);
 
 export const appStore = createAppStore(
   {},
   () => new Date(),
   browserLocationService(),
-  createRouteService({
-    transitBaseUrl: appConfig.transitApiBaseUrl,
-    proxyBaseUrl: appConfig.proxyBaseUrl,
-    appCheck,
-    exactWalkMax: appConfig.exactWalkMax,
-    rideDepartures: appConfig.rideDepartures,
-  }),
+  reportRouteFailures(
+    createRouteService({
+      transitBaseUrl: appConfig.transitApiBaseUrl,
+      proxyBaseUrl: appConfig.proxyBaseUrl,
+      appCheck,
+      exactWalkMax: appConfig.exactWalkMax,
+      rideDepartures: appConfig.rideDepartures,
+      onMetrics: (metrics) => void clientLog.send(routeMetricsEvent(metrics)),
+    }),
+    clientLog,
+  ),
 );
 
 const deps: ScreenDeps = {
