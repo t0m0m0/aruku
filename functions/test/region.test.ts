@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HttpsFunction } from 'firebase-functions/v2/https';
 
 import {
+  clientLog,
   exactWalkMax,
   googleWalkMatrixProxy,
   googleWalkProxy,
@@ -23,6 +24,7 @@ const ALL_PROXIES = [
   ['placesProxy', placesProxy],
   ['exactWalkMax', exactWalkMax],
   ['rideDepartures', rideDepartures],
+  ['clientLog', clientLog],
 ] as const;
 
 const EXPECTED_MAX_INSTANCES = 10;

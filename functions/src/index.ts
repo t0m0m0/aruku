@@ -9,11 +9,13 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAppCheck } from 'firebase-admin/app-check';
 import { getStorage } from 'firebase-admin/storage';
 
+import { CLIENT_LOG_MAX_BYTES, parseClientLog } from './client-log';
 import { asRecord, isRecord } from './json';
 import { toLegacyAutocomplete, toLegacyDetails } from './places-transform';
 import { checkRateLimit, RATE_LIMIT, WALK_RATE_LIMIT } from './rate-limiter';
 import {
   logAppCheckDenied,
+  logClientLog,
   logExactWalkMax,
   logRequestLatency,
   logRequestOutcome,
@@ -443,7 +445,7 @@ export function isAllowedOrigin(origin: string): boolean {
   return url.hostname === CORS_ALLOWED_HOST || url.hostname.endsWith(`.${CORS_ALLOWED_HOST}`);
 }
 
-function handleCors(req: Request, res: Response): boolean {
+function handleCors(req: Request, res: Response, method: 'GET' | 'POST' = 'GET'): boolean {
   res.set('Vary', 'Origin');
   const origin = req.header('Origin');
   if (origin !== undefined && isAllowedOrigin(origin)) {
@@ -452,7 +454,7 @@ function handleCors(req: Request, res: Response): boolean {
 
   if (req.method !== 'OPTIONS') return false;
 
-  res.set('Access-Control-Allow-Methods', 'GET');
+  res.set('Access-Control-Allow-Methods', method);
   res.set('Access-Control-Allow-Headers', 'Content-Type, X-Firebase-AppCheck');
   res.set('Access-Control-Max-Age', String(CORS_PREFLIGHT_MAX_AGE_S));
   res.status(204).send('');
@@ -943,5 +945,38 @@ export const rideDepartures = onRequest(
       alightNamed: parsed.alightName.trim() !== '',
     });
     res.json(result.response);
+  }),
+);
+
+export const clientLog = onRequest(
+  { secrets: [rateLimitHmacKeySecret] },
+  withRequestLatency('clientLog', async (req, res) => {
+    if (handleCors(req, res, 'POST')) return;
+
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+
+    if (!(await verifyAppCheck(req, res, { endpoint: 'clientLog' }))) return;
+
+    if (!(await checkRateLimit(clientIp(req), RATE_LIMIT, 'clientLog'))) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+
+    if (req.rawBody.byteLength > CLIENT_LOG_MAX_BYTES) {
+      res.status(413).json({ error: 'Payload too large' });
+      return;
+    }
+
+    const entry = parseClientLog(req.body);
+    if ('error' in entry) {
+      res.status(400).json({ error: entry.error });
+      return;
+    }
+
+    logClientLog(entry);
+    res.status(204).send('');
   }),
 );

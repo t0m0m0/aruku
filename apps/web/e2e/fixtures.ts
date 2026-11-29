@@ -21,12 +21,12 @@ export const test = base.extend<Fixtures>({
 
   guards: [
     async ({ page }, use) => {
-      const consoleErrors: string[] = [];
+      const consoleMessages: string[] = [];
       const pageErrors: string[] = [];
       const external: string[] = [];
 
       page.on('console', (message) => {
-        if (message.type() === 'error') consoleErrors.push(message.text());
+        consoleMessages.push(`${message.type()}: ${message.text()}`);
       });
       page.on('pageerror', (error) => {
         pageErrors.push(error.message);
@@ -40,7 +40,7 @@ export const test = base.extend<Fixtures>({
 
       await use();
 
-      expect(consoleErrors).toEqual([]);
+      expect(consoleMessages).toEqual([]);
       expect(pageErrors).toEqual([]);
 
       expect(external).toEqual([]);

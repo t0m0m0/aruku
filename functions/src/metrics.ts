@@ -1,3 +1,4 @@
+import type { ClientLogEntry } from './client-log';
 import type { RideDepartureOutcome } from './ride-departures';
 import { logger } from 'firebase-functions';
 
@@ -113,4 +114,20 @@ export interface RideDepartureLogParams {
 
 export function logRideDeparture(params: RideDepartureLogParams): void {
   logger.info('ride_departure', { event: 'ride_departure', ...params });
+}
+
+export function logClientLog(entry: ClientLogEntry): void {
+  if (entry.event === 'route_metrics') {
+    logger.info('route_metrics', { event: 'route_metrics', metrics: entry.metrics });
+    return;
+  }
+  logger.write({
+    severity: 'WARNING',
+    message: 'client_error',
+    event: 'client_error',
+    source: entry.source,
+    kind: entry.kind,
+    name: entry.name,
+    errorMessage: entry.message,
+  });
 }
