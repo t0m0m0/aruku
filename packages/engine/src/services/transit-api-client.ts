@@ -20,6 +20,10 @@ const numItineraries = 5;
 
 const rideDepartureTimeout: Duration = seconds(3);
 
+const initialRetryBackoffMin: Duration = seconds(1);
+
+const initialRetryBackoffJitter: Duration = seconds(1);
+
 const guidancePurposes = ['initial', 'arrival', 'boarding', 'names', 'boardSearch', 'bus'] as const;
 
 type GuidancePurpose = (typeof guidancePurposes)[number];
@@ -184,20 +188,22 @@ export class TransitApiClient {
     const key = uri.href;
     let response = this.guidanceResponses.get(key);
     if (response === undefined) {
-      response = this.getOrTimeout(this.transit, uri, {
-        onIssued: () => {
-          this.guidanceCallCount++;
-          this.guidanceCallCountByPurpose[anchor.purpose]++;
-          if (this.guidanceKeys.has(key)) this.guidanceDupCallCount++;
-          this.guidanceKeys.add(key);
-        },
-      }).then((res) => {
+      const issue = async (): Promise<HttpResponse> => {
+        const res = await this.getOrTimeout(this.transit, uri, {
+          onIssued: () => {
+            this.guidanceCallCount++;
+            this.guidanceCallCountByPurpose[anchor.purpose]++;
+            if (this.guidanceKeys.has(key)) this.guidanceDupCallCount++;
+            this.guidanceKeys.add(key);
+          },
+        });
         if (res.statusCode !== 200) {
           throw new RouteException(`HTTP ${res.statusCode}`);
         }
         decodeJsonMap(res);
         return res;
-      });
+      };
+      response = anchor.purpose === 'initial' ? this.retryOnceIfTransient(issue) : issue();
       this.guidanceResponses.set(key, response);
       response.catch(() => this.guidanceResponses.delete(key));
     } else {
@@ -205,6 +211,18 @@ export class TransitApiClient {
       this.guidanceCacheHitCount++;
     }
     return decodeJsonMap(await response);
+  }
+
+  private async retryOnceIfTransient(issue: () => Promise<HttpResponse>): Promise<HttpResponse> {
+    try {
+      return await issue();
+    } catch (error) {
+      const backoff = initialRetryBackoffMin + Math.random() * initialRetryBackoffJitter;
+      const remaining = this.deadline.remaining;
+      if (!isTransient(error) || (remaining !== null && remaining <= backoff)) throw error;
+      await pauseUnlessCanceled(backoff, this.cancellation);
+      return issue();
+    }
   }
 
   async fetchWalkMatrix(origins: GeoPoint[], dests: GeoPoint[]): Promise<unknown[] | null> {
@@ -377,6 +395,23 @@ function withDeadline<T>(promise: Promise<T>, limit: Duration): Promise<T> {
     );
   });
   return Promise.race([promise, expiry]).finally(() => clearTimeout(timer));
+}
+
+function isTransient(error: unknown): boolean {
+  return error instanceof RouteException && /^(NETWORK|HTTP (429|5\d\d))$/.test(error.status);
+}
+
+function pauseUnlessCanceled(
+  duration: Duration,
+  cancellation: CancellationToken | null,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, duration);
+    cancellation?.onCancel(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 function joinPoints(ps: GeoPoint[]): string {

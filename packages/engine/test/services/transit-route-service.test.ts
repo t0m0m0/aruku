@@ -6382,7 +6382,27 @@ describe('plan: 到着アンカー第2波 (#376)', () => {
     expect(plan.totalMin).toBeLessThanOrEqual(plan.budgetMin);
   });
 
-  it('departure 波が落ちれば arrival 波が生きていても検索ごと失敗する', async () => {
+  it.each(upstreamOutages)(
+    'departure 波が1回落ちても、発行し直して落ちない場合と同じ経路を返す（%s・#361）',
+    async (_, fail) => {
+      const upstream = (): HttpClient => waveMock({ departure: guidance([familyA(), familyB()]) });
+      const healthy = guidanceFailingAt(upstream(), null, fail);
+      const expected = await run(healthy.client);
+      const initial = healthy.issued.findIndex(isInitialGuidance);
+      expect(initial, '前提: 初回照会を見つけられる').toBeGreaterThanOrEqual(0);
+
+      vi.useFakeTimers();
+      try {
+        const retried = run(guidanceFailingAt(upstream(), initial, fail).client);
+        await vi.advanceTimersByTimeAsync(seconds(2));
+        expect(await retried).toEqual(expected);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('departure 波が続けて落ちれば arrival 波が生きていても検索ごと失敗する', async () => {
     const client = mockClient((url) => {
       const path = url.pathname;
       if (path.includes('googleWalkMatrixProxy')) return matrixFor(url);
@@ -6394,7 +6414,14 @@ describe('plan: 到着アンカー第2波 (#376)', () => {
       }
       return json({}, 404);
     });
-    await expectThrowsA(() => run(client), RouteException);
+    vi.useFakeTimers();
+    try {
+      const failed = expectThrowsA(() => run(client), RouteException);
+      await vi.advanceTimersByTimeAsync(seconds(2));
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('同一路線・同一乗降でも別便なら重複除去で落とさない', async () => {

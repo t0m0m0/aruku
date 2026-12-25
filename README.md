@@ -118,6 +118,12 @@ npm --prefix apps/web run dev
 プロキシの CORS 許可リスト（`isAllowedOrigin`）は `localhost` / `127.0.0.1` を
 任意のポートで許可しています（プリフライト対応済み）。
 
+> **Transit API の 5xx は、ブラウザでは CORS エラーに見えます（#361）。** 前段の Cloudflare が返す
+> エラーページには `Access-Control-Allow-Origin` が付かないため、コンソールには
+> `blocked by CORS policy` と `net::ERR_FAILED 503` が並び、アプリには status の無い通信エラーとして
+> 届きます。CORS の設定を疑う前に、同じ URL を `curl -i` で叩いて status を見てください。初回の照会だけは
+> 1回発行し直すので、一過性なら検索は続きます（経路検索の計測の `guidanceInitial` が 2 になります）。
+
 > **現在地の取得はブラウザの許可が要ります。** `http://localhost` は secure context
 > なので geolocation API 自体は使えますが、許可を拒否すると「位置情報なし」と表示されます
 > （アプリ側の失敗ではありません）。一度拒否するとプロンプトは再表示されないため、
