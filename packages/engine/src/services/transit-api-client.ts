@@ -2,7 +2,12 @@ import { dartDouble } from '../dart-number';
 import { isRecord, type JsonMap } from '../json';
 import type { GeoPoint } from '../models/geo-point';
 import { SearchCanceledException, type CancellationToken } from './cancellation';
-import { TimeoutException, type HttpClient, type HttpResponse } from './http-client';
+import {
+  ClientException,
+  TimeoutException,
+  type HttpClient,
+  type HttpResponse,
+} from './http-client';
 import { RouteException } from './route-service';
 import { SearchDeadline } from './search-deadline';
 import { durationZero, seconds, type Duration } from '../time';
@@ -350,6 +355,9 @@ export class TransitApiClient {
         throw new RouteException('TIMEOUT');
       }
       this.cancellation?.throwIfCanceled();
+      if (error instanceof ClientException) {
+        throw new RouteException('NETWORK');
+      }
       throw error;
     }
   }

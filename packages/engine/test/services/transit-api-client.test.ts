@@ -278,6 +278,35 @@ describe('fetchGuidanceAt', () => {
   });
 });
 
+describe('通信エラー (#361)', () => {
+  const a = new GeoPoint(35.1, 139.2);
+  const b = new GeoPoint(35.3, 139.4);
+  const at = dateTime(2026, 6, 27, 9, 5);
+  const unreachable = () =>
+    client(
+      mockClient(() => {
+        throw new ClientException('Failed to fetch');
+      }),
+    );
+
+  it('guidance の通信エラーは RouteException(NETWORK) へ変換する', async () => {
+    const e = await expectThrowsA(
+      () => unreachable().fetchGuidanceAt(a, b, at, { purpose: 'boarding' }),
+      RouteException,
+    );
+    expect(e.status).toEqual('NETWORK');
+  });
+
+  it('徒歩経路の通信エラーも RouteException(NETWORK) へ変換する', async () => {
+    const e = await expectThrowsA(() => unreachable().fetchWalkRoute(a, b), RouteException);
+    expect(e.status).toEqual('NETWORK');
+  });
+
+  it('徒歩マトリクスの通信エラーは null（直線推定へフォールバック）', async () => {
+    expect(await unreachable().fetchWalkMatrix([a], [b])).toBeNull();
+  });
+});
+
 describe('fetchGuidanceArrivalAt (#376)', () => {
   it('/api/v1/guidance/plan へ type=arrival・departureAt のサービス日基準の time を渡す', async () => {
     let captured!: URL;
