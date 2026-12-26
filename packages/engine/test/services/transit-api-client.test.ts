@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GeoPoint } from '../../src/models/geo-point';
 import { CancellationToken, SearchCanceledException } from '../../src/services/cancellation';
@@ -165,14 +165,14 @@ describe('fetchGuidanceAt', () => {
     const at = dateTime(2026, 6, 27, 9, 5);
 
     await expectThrowsA(
-      () => c.fetchGuidanceAt(from, to, at, { purpose: 'initial' }),
+      () => c.fetchGuidanceAt(from, to, at, { purpose: 'boarding' }),
       RouteException,
     );
     await expectThrowsA(
-      () => c.fetchGuidanceAt(from, to, at, { purpose: 'initial' }),
+      () => c.fetchGuidanceAt(from, to, at, { purpose: 'boarding' }),
       RouteException,
     );
-    expect(await c.fetchGuidanceAt(from, to, at, { purpose: 'initial' })).toEqual({ ok: true });
+    expect(await c.fetchGuidanceAt(from, to, at, { purpose: 'boarding' })).toEqual({ ok: true });
 
     expect(calls).toEqual(3);
     expect(c.guidanceCacheHits).toEqual(0);
@@ -254,7 +254,7 @@ describe('fetchGuidanceAt', () => {
     const e = await expectThrowsA(
       () =>
         c.fetchGuidanceAt(new GeoPoint(0, 0), new GeoPoint(1, 1), dateTime(2026, 1, 1), {
-          purpose: 'initial',
+          purpose: 'boarding',
         }),
       RouteException,
     );
@@ -275,6 +275,172 @@ describe('fetchGuidanceAt', () => {
       RouteException,
     );
     expect(e.status).toEqual('TIMEOUT');
+  });
+});
+
+describe('通信エラー (#361)', () => {
+  const a = new GeoPoint(35.1, 139.2);
+  const b = new GeoPoint(35.3, 139.4);
+  const at = dateTime(2026, 6, 27, 9, 5);
+  const unreachable = () =>
+    client(
+      mockClient(() => {
+        throw new ClientException('Failed to fetch');
+      }),
+    );
+
+  it('guidance の通信エラーは RouteException(NETWORK) へ変換する', async () => {
+    const e = await expectThrowsA(
+      () => unreachable().fetchGuidanceAt(a, b, at, { purpose: 'boarding' }),
+      RouteException,
+    );
+    expect(e.status).toEqual('NETWORK');
+  });
+
+  it('徒歩経路の通信エラーも RouteException(NETWORK) へ変換する', async () => {
+    const e = await expectThrowsA(() => unreachable().fetchWalkRoute(a, b), RouteException);
+    expect(e.status).toEqual('NETWORK');
+  });
+
+  it('徒歩マトリクスの通信エラーは null（直線推定へフォールバック）', async () => {
+    expect(await unreachable().fetchWalkMatrix([a], [b])).toBeNull();
+  });
+});
+
+describe('初回照会の再試行 (#361)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const a = new GeoPoint(35.1, 139.2);
+  const b = new GeoPoint(35.3, 139.4);
+  const at = dateTime(2026, 6, 27, 9, 5);
+  const longestBackoff = seconds(2);
+
+  const failingTimes = (times: number, fail: () => HttpResponse) => {
+    let calls = 0;
+    const http = mockClient(() => {
+      calls++;
+      return calls <= times ? fail() : jsonResponse({ ok: true });
+    });
+    return { http, calls: () => calls };
+  };
+  const status = (code: number) => (): HttpResponse => jsonResponse({}, code);
+  const unreachable = (): HttpResponse => {
+    throw new ClientException('Failed to fetch');
+  };
+  const timedOut = (): HttpResponse => {
+    throw new TimeoutException('slow');
+  };
+
+  const settle = async <T>(run: () => Promise<T>): Promise<PromiseSettledResult<T>> => {
+    const outcome = Promise.allSettled([run()]);
+    await vi.advanceTimersByTimeAsync(longestBackoff);
+    return (await outcome)[0];
+  };
+
+  it.each([
+    ['500', status(500)],
+    ['503', status(503)],
+    ['429', status(429)],
+    ['CORS ヘッダが無く通信エラーに見える 5xx', unreachable],
+  ])('%s が1回返っても、発行し直した応答で続ける', async (_, fail) => {
+    const { http, calls } = failingTimes(1, fail);
+    const c = client(http);
+    const result = await settle(() => c.fetchGuidanceAt(a, b, at, { purpose: 'initial' }));
+    expect(result).toEqual({ status: 'fulfilled', value: { ok: true } });
+    expect(calls()).toEqual(2);
+    expect(c.guidanceCallsByPurpose.initial, '発行し直した本数も計測に出る').toEqual(2);
+  });
+
+  it('続けて失敗したら、2本で打ち切って最後の失敗を返す', async () => {
+    const { http, calls } = failingTimes(Infinity, status(503));
+    const result = await settle(() =>
+      client(http).fetchGuidanceAt(a, b, at, { purpose: 'initial' }),
+    );
+    expect(result).toEqual({ status: 'rejected', reason: new RouteException('HTTP 503') });
+    expect(calls()).toEqual(2);
+  });
+
+  it.each([
+    ['4xx', status(400)],
+    ['1本の上限まで待ったタイムアウト', timedOut],
+    ['200 でも本文が JSON として読めない応答', () => jsonResponse([])],
+  ])('%s は発行し直さない', async (_, fail) => {
+    const { http, calls } = failingTimes(1, fail);
+    const result = await settle(() =>
+      client(http).fetchGuidanceAt(a, b, at, { purpose: 'initial' }),
+    );
+    expect(result.status).toEqual('rejected');
+    expect(calls()).toEqual(1);
+  });
+
+  it.each(['boarding', 'names', 'boardSearch', 'bus'] as const)(
+    '縮退できる照会（%s）は、混んでいる上流へ発行し直さない',
+    async (purpose) => {
+      const { http, calls } = failingTimes(1, status(503));
+      const result = await settle(() => client(http).fetchGuidanceAt(a, b, at, { purpose }));
+      expect(result.status).toEqual('rejected');
+      expect(calls()).toEqual(1);
+    },
+  );
+
+  it('到着時刻照会は発行し直さない', async () => {
+    const { http, calls } = failingTimes(1, status(503));
+    const result = await settle(() => client(http).fetchGuidanceArrivalAt(a, b, at, 60));
+    expect(result.status).toEqual('rejected');
+    expect(calls()).toEqual(1);
+  });
+
+  it('すぐには発行し直さず、1〜2秒の間を空ける', async () => {
+    for (const [random, backoff] of [
+      [0, 1000],
+      [0.5, 1500],
+    ]) {
+      vi.spyOn(Math, 'random').mockReturnValueOnce(random);
+      const { http, calls } = failingTimes(1, status(503));
+      const done = client(http).fetchGuidanceAt(a, b, at, { purpose: 'initial' });
+      await vi.advanceTimersByTimeAsync(backoff - 1);
+      expect(calls()).toEqual(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls()).toEqual(2);
+      await done;
+    }
+  });
+
+  it('間を空けると検索の締切に掛かるなら、待たずに元の失敗を返す', async () => {
+    const { http, calls } = failingTimes(1, status(503));
+    const c = new TransitApiClient({
+      transitClient: http,
+      transitBaseUrl: transitBase,
+      proxyBaseUrl: proxyBase,
+      deadline: new SearchDeadline(seconds(120), { elapsed: () => seconds(119.5) }),
+    });
+    await expect(c.fetchGuidanceAt(a, b, at, { purpose: 'initial' })).rejects.toEqual(
+      new RouteException('HTTP 503'),
+    );
+    expect(calls()).toEqual(1);
+  });
+
+  it('間を空けているあいだのキャンセルは、残りを待たずに発行もしない', async () => {
+    const cancellation = new CancellationToken();
+    const { http, calls } = failingTimes(1, status(503));
+    const c = new TransitApiClient({
+      transitClient: http,
+      transitBaseUrl: transitBase,
+      proxyBaseUrl: proxyBase,
+      cancellation,
+    });
+    const outcome = Promise.allSettled([c.fetchGuidanceAt(a, b, at, { purpose: 'initial' })]);
+    await vi.advanceTimersByTimeAsync(100);
+    cancellation.cancel();
+    const [result] = await outcome;
+    expect(result).toEqual({ status: 'rejected', reason: new SearchCanceledException() });
+    expect(calls()).toEqual(1);
+    expect(vi.getTimerCount()).toEqual(0);
   });
 });
 

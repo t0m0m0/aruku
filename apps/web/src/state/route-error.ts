@@ -22,6 +22,7 @@ const kindByStatus: Readonly<Partial<Record<string, RouteErrorKind>>> = {
   NO_DESTINATION: RouteErrorKind.noDestination,
   ZERO_RESULTS: RouteErrorKind.noResults,
   TIMEOUT: RouteErrorKind.timeout,
+  NETWORK: RouteErrorKind.network,
   NO_TRANSIT_API: RouteErrorKind.unknown,
   MATRIX_NOT_ARRAY: RouteErrorKind.unknown,
 };

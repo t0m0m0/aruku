@@ -16,7 +16,7 @@ describe('エンジンが投げるステータスの分類', () => {
     expect(classifyRouteError(new RouteException(status))).toBe(expected);
   });
 
-  it.each(['HTTP 500', 'HTTP 429', 'HTTP 401'])('%s は通信系', (status) => {
+  it.each(['HTTP 500', 'HTTP 429', 'HTTP 401', 'NETWORK'])('%s は通信系', (status) => {
     expect(classifyRouteError(new RouteException(status))).toBe(RouteErrorKind.network);
   });
 

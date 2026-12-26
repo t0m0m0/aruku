@@ -7,6 +7,7 @@ import { TimeValue } from '../../src/models/time-value';
 import { SearchCanceledException } from '../../src/services/cancellation';
 import { haversineKm, RouteCandidate } from '../../src/services/hybrid-route-selector';
 import {
+  ClientException,
   TimeoutException,
   type HttpClient,
   type HttpResponse,
@@ -202,6 +203,52 @@ const waveMock = (a: {
     }
     return json({}, 404);
   });
+
+const guidanceFailingAt = (
+  inner: HttpClient,
+  failAt: number | null,
+  fail: () => HttpResponse,
+): { client: HttpClient; issued: URL[] } => {
+  const issued: URL[] = [];
+  const client = mockClient((url) => {
+    if (url.pathname.includes('guidance/plan')) {
+      issued.push(url);
+      if (issued.length - 1 === failAt) return fail();
+    }
+    return inner.get(url);
+  });
+  return { client, issued };
+};
+
+const isInitialGuidance = (url: URL): boolean =>
+  url.searchParams.get('type') === 'departure' && url.searchParams.get('time') === '09:00';
+
+const upstreamOutages: [string, () => HttpResponse][] = [
+  ['HTTP 503', () => json({}, 503)],
+  [
+    'CORS ヘッダが無く通信エラーに見える 503',
+    () => {
+      throw new ClientException('Failed to fetch');
+    },
+  ],
+];
+
+const expectSurvivesAnyLaterOutage = async (
+  upstream: () => HttpClient,
+  run: (client: HttpClient) => Promise<RoutePlan>,
+  fail: () => HttpResponse,
+): Promise<void> => {
+  const healthy = guidanceFailingAt(upstream(), null, fail);
+  await run(healthy.client);
+  const initial = healthy.issued.findIndex(isInitialGuidance);
+  const later = healthy.issued.map((_, i) => i).filter((i) => i !== initial);
+  expect(later.length, '前提: 初回照会のほかにも照会がある').toBeGreaterThan(1);
+  for (const failAt of later) {
+    const { client } = guidanceFailingAt(upstream(), failAt, fail);
+    const plan = await run(client);
+    expect(plan.segments.length, `${failAt + 1}本目の照会が落ちた検索`).toBeGreaterThan(0);
+  }
+};
 
 const collapseGuidance = (): JsonMap => {
   const stops = [
@@ -1152,6 +1199,25 @@ describe('plan: 崩壊判定の測定基準（#137 指摘2）', () => {
       return json({}, 404);
     });
   };
+
+  it.each(upstreamOutages)(
+    '乗車駅探索のどの照会が1本落ちても、検索は経路を返す（%s・#361）',
+    async (_, fail) => {
+      await expectSurvivesAnyLaterOutage(
+        () => inflatedMock([]),
+        (client) =>
+          service(client).plan({
+            destination: '目的地',
+            destinationLatLng: goal2,
+            departure: new TimeValue({ h: 9, m: 0 }),
+            arrival: new TimeValue({ h: 10, m: 0 }),
+            origin: origin2,
+            originName: '出発',
+          }),
+        fail,
+      );
+    },
+  );
 
   it('実街路で膨らんだ徒歩で崩壊判定を潰さず乗車駅探索を起動する', async () => {
     const guidanceCalls: URL[] = [];
@@ -4734,6 +4800,25 @@ describe('plan: バス last-resort 再照会 (#250)', () => {
     ).toBeLessThan(30);
   });
 
+  it.each(upstreamOutages)(
+    'バス照会を含むどの照会が1本落ちても、検索は経路を返す（%s・#361）',
+    async (_, fail) => {
+      await expectSurvivesAnyLaterOutage(
+        () => busMock({ busOption: busOption(), originOption: missedTrainOption() }),
+        (client) =>
+          service(client).plan({
+            destination: '目的地',
+            destinationLatLng: busGoal,
+            departure: new TimeValue({ h: 9, m: 0 }),
+            arrival: new TimeValue({ h: 10, m: 0 }),
+            origin: busOrigin,
+            originName: '出発',
+          }),
+        fail,
+      );
+    },
+  );
+
   it('電車が予算内なら バス許容照会は一度も発行しない（速度不変）', async () => {
     const log: URL[] = [];
     const svc = service(
@@ -6297,7 +6382,27 @@ describe('plan: 到着アンカー第2波 (#376)', () => {
     expect(plan.totalMin).toBeLessThanOrEqual(plan.budgetMin);
   });
 
-  it('departure 波が落ちれば arrival 波が生きていても検索ごと失敗する', async () => {
+  it.each(upstreamOutages)(
+    'departure 波が1回落ちても、発行し直して落ちない場合と同じ経路を返す（%s・#361）',
+    async (_, fail) => {
+      const upstream = (): HttpClient => waveMock({ departure: guidance([familyA(), familyB()]) });
+      const healthy = guidanceFailingAt(upstream(), null, fail);
+      const expected = await run(healthy.client);
+      const initial = healthy.issued.findIndex(isInitialGuidance);
+      expect(initial, '前提: 初回照会を見つけられる').toBeGreaterThanOrEqual(0);
+
+      vi.useFakeTimers();
+      try {
+        const retried = run(guidanceFailingAt(upstream(), initial, fail).client);
+        await vi.advanceTimersByTimeAsync(seconds(2));
+        expect(await retried).toEqual(expected);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('departure 波が続けて落ちれば arrival 波が生きていても検索ごと失敗する', async () => {
     const client = mockClient((url) => {
       const path = url.pathname;
       if (path.includes('googleWalkMatrixProxy')) return matrixFor(url);
@@ -6309,7 +6414,14 @@ describe('plan: 到着アンカー第2波 (#376)', () => {
       }
       return json({}, 404);
     });
-    await expectThrowsA(() => run(client), RouteException);
+    vi.useFakeTimers();
+    try {
+      const failed = expectThrowsA(() => run(client), RouteException);
+      await vi.advanceTimersByTimeAsync(seconds(2));
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('同一路線・同一乗降でも別便なら重複除去で落とさない', async () => {
