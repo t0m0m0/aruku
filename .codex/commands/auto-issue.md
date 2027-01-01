@@ -67,7 +67,7 @@ git checkout -b <type>/<issue番号>-<短いslug>
 
 ## 4. TDDで実装
 
-`.codex/agents/worker.md` の流儀に従う:
+`.claude/agents/worker.md` の流儀に従う:
 
 1. 対象パッケージの `test/` に失敗するテストを書く
 2. `npm --prefix <対象パッケージ> test` で失敗を確認
@@ -113,7 +113,7 @@ PR本文には次を明記する（`.codex/docs/workflow.md`）:
 - `.codex/docs/workflow.md` に従い、**review指摘対応後は確認を取らずに commit & push** する。
 
 ```
-git commit -m "fix(#ISSUE): レビュー指摘対応 - <要点>"˙
+git commit -m "fix(#ISSUE): レビュー指摘対応 - <要点>"
 git push
 ```
 

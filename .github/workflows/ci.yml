@@ -220,6 +220,21 @@ jobs:
           diff <(sed 's#^@\.claude/#@.codex/#' CLAUDE.md) AGENTS.md
           diff -r .claude/docs .codex/docs
 
+      # .claude/commands と .codex/commands は手順が違うので差分では比べられない。
+      # 片方にしか無いファイルを指す写し間違い（#572）だけをここで捕まえる。
+      - name: Referenced agent files exist
+        run: |
+          grep -rhoE '\.(claude|codex)/[A-Za-z0-9_./-]*[A-Za-z0-9_]' \
+            CLAUDE.md AGENTS.md .claude/{agents,commands,docs} .codex/{agents,commands,docs} |
+            sort -u |
+            {
+              missing=0
+              while read -r path; do
+                [ -e "$path" ] || { echo "::error::$path が無い"; missing=1; }
+              done
+              exit "$missing"
+            }
+
   # コメントと許可外の Markdown の禁止（#528）。真実の置き場所をコード・テスト・コミットログに
   # 絞り、腐る説明を書かせない。検査は functions/scripts/repo-policy/ に置き、TypeScript の
   # 構文木でコメントを拾う。commit 前のフック（.claude/repo_policy.py）と編集時のフックも同じものを呼ぶ。
