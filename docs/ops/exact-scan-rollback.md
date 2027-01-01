@@ -4,7 +4,7 @@
 フラグ `VITE_EXACT_WALK_MAX=1` で有効にしているので、止めるのは Web の配信であって Functions ではない。
 
 乗車時刻の確定に時刻表パックを使うこと（`rideDepartures`・#551）は、#553 で本番から外した（駅までの徒歩を
-足しておらず、間に合わない列車を採るため）。再び有効にするときは Web のビルド時のフラグ `VITE_RIDE_DEPARTURES=1`
+足しておらず、間に合わない列車を採っていたため。徒歩は #556 で足した）。再び有効にするときは Web のビルド時のフラグ `VITE_RIDE_DEPARTURES=1`
 で、止め方は下の手順の `VITE_EXACT_WALK_MAX` を `VITE_RIDE_DEPARTURES` に、ログの確かめ方を `request_latency` の
 `endpoint="rideDepartures"` に読み替える。
 

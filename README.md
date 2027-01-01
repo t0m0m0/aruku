@@ -12,12 +12,12 @@ Flutter 版は #387 で撤去した。`flutter-final` タグと `archive/flutter
 |---|---|---|
 | `apps/web/` | React + Vite の SPA（本番が配信しているもの） | — |
 | `packages/engine/` | 経路エンジン（TypeScript） | — |
-| `functions/` | Cloud Functions のプロキシ（Places・Routes）とレート制限 | [docs/security_hardening.md](docs/security_hardening.md) |
+| `functions/` | Cloud Functions。Places・Routes のプロキシ、時刻表パックの定期生成（`refreshTimetablePacks`）、パックを引く `exactWalkMax` / `rideDepartures`、ブラウザのメトリクスとエラーを受ける `clientLog`、レート制限 | [docs/security_hardening.md](docs/security_hardening.md) |
 
 ```bash
 npm --prefix packages/engine ci
 npm --prefix packages/engine run typecheck  # 型（CI もこれを回す）
-npm --prefix packages/engine test           # 383 本すべて緑（CI もこれ）
+npm --prefix packages/engine test           # CI もこれ
 
 npm --prefix apps/web ci
 npm --prefix apps/web run typecheck  # 型（CI もこれを回す）
@@ -158,10 +158,11 @@ GOOGLE_MAPS_API_KEY='ここにサーバー側キー' npx -y firebase-tools@lates
 転送量に上限のある無料枠（Firebase Hosting Spark は 10GB/月）だと先に頭を打つためです。
 Vercel Hobby は帯域では足りますが ToS が非商用限定で、収益化（#238〜#240）と両立しません。
 
-この理由は React へ移っても残ります。初回に必ず取るのは 620KB 前後（JS + CSS）ですが、
-配信物の総量は 6MB 強——大半は同梱した日本語
-フォントの分割 162 本（#386）で、`unicode-range` ごとに画面が実際に描く文字ぶんだけが
-取られます。取る量が利用者数に比例する点は変わりません。
+この理由は React へ移っても残ります。初回に必ず取るのは JS と CSS だけで、
+配信物の大半は同梱した日本語フォントの分割（#386）です。フォントは `unicode-range` ごとに
+画面が実際に描く文字ぶんだけが取られます。取る量が利用者数に比例する点は変わりません。
+今のサイズは `npm --prefix apps/web run build` の出力（JS・CSS・フォントごと）と
+`du -sh apps/web/dist`（総量）で測れます。
 
 **配信の費用はこの構成では実質かかりません。** 課金が発生し得るのは Google Maps Platform
 （SKU ごとの月間無料枠を超えた分）と Cloud Functions（Blaze）で、いずれも配信先の選択とは
@@ -425,7 +426,8 @@ mini-tokyo-3d は、どれか1つのファイルが取れなかった日と、�
 
 本番の Web は `deploy-web.yml` が渡す `VITE_EXACT_WALK_MAX=1` で厳密走査を有効にしています（#477）。
 乗車時刻の確定に時刻表パックを使うこと（`rideDepartures`）は、本番では止めています。区間の始点（コリドー由来の
-座標）から駅までの徒歩を足していないので、間に合わない列車を採ることが分かったため（#553）。
+座標）から駅までの徒歩を足しておらず、間に合わない列車を採っていたため（#553）。徒歩は #556 で足しましたが、
+ODPT の路線では確かめておらず、再び有効にするかは #565 で決めます。
 切り戻しの手順は `docs/ops/exact-scan-rollback.md`。
 
 ### 初回の用意
