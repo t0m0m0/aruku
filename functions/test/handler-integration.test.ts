@@ -266,6 +266,36 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
     expect(httpsRequestMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['経度が空', '35,'],
+    ['緯度が空', ',139.76'],
+    ['緯度が範囲外', '91,139.76'],
+    ['経度が範囲外', '35.68,181'],
+  ])('googleWalkProxy: %s の座標は 400 で上流を呼ばない', async (_, start) => {
+    mockUpstream({ routes: [] });
+    const res = makeRes();
+    await invokeHandler(googleWalkProxy, makeReq({ query: { start, goal: '35.68,139.76' } }), res);
+
+    expect(res.statusCode).toBe(400);
+    expect(httpsRequestMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['35,', '91,139.76'])(
+    'googleWalkMatrixProxy: 読めない座標 %s が混ざった一覧は 400 で上流を呼ばない',
+    async (bad) => {
+      mockUpstream([]);
+      const res = makeRes();
+      await invokeHandler(
+        googleWalkMatrixProxy,
+        makeReq({ query: { origins: `35.68,139.76;${bad}`, destinations: '35.69,139.77' } }),
+        res,
+      );
+
+      expect(res.statusCode).toBe(400);
+      expect(httpsRequestMock).not.toHaveBeenCalled();
+    },
+  );
+
   it('googleWalkMatrixProxy: 要素配列の正常応答はそのまま透過する', async () => {
     const payload = [
       { originIndex: 0, destinationIndex: 0, duration: '600s', distanceMeters: 800 },

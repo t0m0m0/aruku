@@ -3,12 +3,11 @@ import {
   formatJst,
   isDepartAtInRange,
   parseInstant,
-  parsePoint,
   serviceMidnightMs,
   toServiceTime,
   type FeedFetchedAt,
 } from './exact-walk-max';
-import { metersBetween, type LatLng } from './geo';
+import { metersBetween, parsePoint, type LatLng } from './geo';
 
 export type RideDepartureOutcome =
   'ride' | 'no_board_station' | 'no_alight_station' | 'no_train' | 'beyond_lookahead';

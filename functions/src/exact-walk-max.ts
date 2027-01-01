@@ -8,7 +8,7 @@ import {
   type TimetableStop,
   type TransferNeighbors,
 } from './exact-scan';
-import type { LatLng } from './geo';
+import { parsePoint, type LatLng } from './geo';
 
 const MAX_STOPS_PER_SIDE = 12;
 export const EXACT_WALK_MAX_ELEMENTS = MAX_STOPS_PER_SIDE * 2;
@@ -137,14 +137,6 @@ function parseFlag(value: unknown): boolean | null {
   if (value === undefined || value === '0') return false;
   if (value === '1') return true;
   return null;
-}
-
-export function parsePoint(value: string | undefined): LatLng | null {
-  const parts = (value ?? '').split(',');
-  if (parts.length !== 2 || parts.some((p) => p.trim() === '')) return null;
-  const [lat, lng] = parts.map(Number);
-  if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return null;
-  return { lat, lng };
 }
 
 export function parseInstant(value: string | undefined): Date | null {

@@ -31,7 +31,7 @@ import {
   type MatrixElement,
 } from './exact-walk-max';
 import { parseRideDepartureQuery, resolveRideDeparture } from './ride-departures';
-import type { LatLng } from './geo';
+import { parsePoint, type LatLng } from './geo';
 
 export {
   checkRateLimit,
@@ -73,14 +73,9 @@ function queryParam(query: Record<string, unknown>, name: string): string | unde
   return typeof value === 'string' ? value : undefined;
 }
 
-function parseLatLng(value: string | undefined): { latitude: number; longitude: number } | null {
-  if (typeof value !== 'string') return null;
-  const parts = value.split(',');
-  if (parts.length !== 2) return null;
-  const latitude = Number(parts[0]);
-  const longitude = Number(parts[1]);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  return { latitude, longitude };
+function parseWaypoint(value: string | undefined): { latitude: number; longitude: number } | null {
+  const point = parsePoint(value);
+  return point === null ? null : toWaypoint(point);
 }
 
 export function buildRoutesWalkBody(
@@ -100,7 +95,7 @@ export function parseLatLngList(
   if (typeof value !== 'string' || value.length === 0) return null;
   const out: { latitude: number; longitude: number }[] = [];
   for (const part of value.split(';')) {
-    const point = parseLatLng(part);
+    const point = parseWaypoint(part);
     if (!point) return null;
     out.push(point);
   }
@@ -605,8 +600,8 @@ export const googleWalkProxy = onRequest(
       return;
     }
 
-    const start = parseLatLng(queryParam(req.query, 'start'));
-    const goal = parseLatLng(queryParam(req.query, 'goal'));
+    const start = parseWaypoint(queryParam(req.query, 'start'));
+    const goal = parseWaypoint(queryParam(req.query, 'goal'));
 
     if (!start || !goal) {
       res.status(400).json({ error: "start and goal are required as 'lat,lng'" });
