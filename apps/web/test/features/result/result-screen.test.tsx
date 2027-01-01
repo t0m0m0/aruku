@@ -44,12 +44,9 @@ function plan(overrides: Partial<RoutePlan> = {}): RoutePlan {
   return {
     from: '現在地',
     to: '渋谷駅',
-    totalKm: 5.2,
     totalMin: 60,
     budgetMin: 90,
     kcal: 210,
-    walkKm: 4.1,
-    walkRatio: 0.79,
     segments: [segment()],
     timelineNodes: nodes(['現在地', '出発'], ['渋谷駅', '到着']),
     standardTransit: null,
@@ -95,10 +92,10 @@ describe('撤去した要約', () => {
   });
 
   it('徒歩の割合は出さない', () => {
-    setup({ route: plan({ walkRatio: 0.79 }) });
+    setup();
 
     expect(screen.queryByText(/歩いて移動/)).toBeNull();
-    expect(screen.queryByText(/79%/)).toBeNull();
+    expect(screen.queryByText(/%/)).toBeNull();
   });
 });
 

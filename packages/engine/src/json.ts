@@ -1,6 +1,3 @@
-export type JsonValue =
-  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
 export type JsonMap = Record<string, unknown>;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

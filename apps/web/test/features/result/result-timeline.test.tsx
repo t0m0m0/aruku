@@ -41,12 +41,9 @@ function plan(segments: RouteSegment[], timelineNodes: TimelineNode[]): RoutePla
   return new RoutePlan({
     from: '新宿駅',
     to: '渋谷駅',
-    totalKm: 5.2,
     totalMin: 60,
     budgetMin: 90,
     kcal: 210,
-    walkKm: 4.1,
-    walkRatio: 0.79,
     segments,
     timelineNodes,
   });

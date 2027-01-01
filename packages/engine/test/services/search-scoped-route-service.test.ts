@@ -17,12 +17,9 @@ import { expectThrowsA } from '../support/expect';
 const plan = new RoutePlan({
   from: 'A',
   to: 'B',
-  totalKm: 1,
   totalMin: 1,
   budgetMin: 1,
   kcal: 1,
-  walkKm: 1,
-  walkRatio: 1,
   segments: [] as RouteSegment[],
   timelineNodes: [],
 });

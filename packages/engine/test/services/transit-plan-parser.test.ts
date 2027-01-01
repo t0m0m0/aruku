@@ -226,7 +226,6 @@ describe('parseGuidancePlan', () => {
     expect(o.segments[o.segments.length - 1].minutes).toEqual(1);
 
     expect(o.corridors).toHaveLength(1);
-    expect(single(o.corridors).geometrySource).toEqual('stopOrder');
     expect(single(o.corridors).coords).toHaveLength(3);
     expect(single(o.corridors).legIndex).toEqual(0);
   });
@@ -380,7 +379,7 @@ describe('parseGuidancePlan', () => {
     expect(o.corridors[1].legIndex).toEqual(1);
   });
 
-  it('gtfsShape はコリドー座標と geometrySource を保持する', () => {
+  it('gtfsShape の途中の座標もコリドーに保持する', () => {
     const body = guidance({
       options: [
         option({
@@ -439,7 +438,6 @@ describe('parseGuidancePlan', () => {
     });
 
     const o = single(parseGuidancePlan(body));
-    expect(single(o.corridors).geometrySource).toEqual('gtfsShape');
     expect(single(o.corridors).coords).toHaveLength(5);
   });
 

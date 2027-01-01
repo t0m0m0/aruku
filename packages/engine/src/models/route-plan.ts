@@ -118,12 +118,9 @@ export interface TimetableSource {
 export interface RoutePlanInit {
   from: string;
   to: string;
-  totalKm: number;
   totalMin: number;
   budgetMin: number;
   kcal: number;
-  walkKm: number;
-  walkRatio: number;
   segments: RouteSegment[];
   timelineNodes: TimelineNode[];
   standardTransit?: StandardTransitSummary | null;
@@ -134,12 +131,9 @@ export class RoutePlan {
   constructor(init: RoutePlanInit) {
     this.from = init.from;
     this.to = init.to;
-    this.totalKm = init.totalKm;
     this.totalMin = init.totalMin;
     this.budgetMin = init.budgetMin;
     this.kcal = init.kcal;
-    this.walkKm = init.walkKm;
-    this.walkRatio = init.walkRatio;
     this.segments = init.segments;
     this.timelineNodes = init.timelineNodes;
     this.standardTransit = init.standardTransit ?? null;
@@ -148,13 +142,9 @@ export class RoutePlan {
 
   readonly from: string;
   readonly to: string;
-  readonly totalKm: number;
   readonly totalMin: number;
   readonly budgetMin: number;
   readonly kcal: number;
-  readonly walkKm: number;
-
-  readonly walkRatio: number;
   readonly segments: RouteSegment[];
   readonly timelineNodes: TimelineNode[];
 

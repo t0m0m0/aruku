@@ -507,8 +507,7 @@ describe('buildRoutePlan 連続徒歩の統合', () => {
     expect(Math.abs(first(plan.segments).km! - 3.9)).toBeLessThanOrEqual(1e-9);
     expect(first(plan.segments).kcal).toEqual(223);
     expect(plan.kcal).toEqual(223);
-    expect(Math.abs(plan.walkKm - 3.9)).toBeLessThanOrEqual(1e-9);
-    expect(Math.abs(plan.totalKm - 5.9)).toBeLessThanOrEqual(1e-9);
+    expect(plan.segments.reduce((a, s) => a + (s.km ?? 0), 0)).toBeCloseTo(5.9, 9);
     expect(plan.totalMin).toEqual(70);
     expect(last(plan.timelineNodes).time).toEqual('16:01');
   });
