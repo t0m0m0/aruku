@@ -1,6 +1,7 @@
 import { dartDouble } from '../dart-number';
 import { isRecord, type JsonMap } from '../json';
 import type { GeoPoint } from '../models/geo-point';
+import { withTimeout } from '../promises';
 import { SearchCanceledException, type CancellationToken } from './cancellation';
 import {
   ClientException,
@@ -223,7 +224,7 @@ export class TransitApiClient {
 
   async fetchWalkMatrix(origins: GeoPoint[], dests: GeoPoint[]): Promise<unknown[] | null> {
     try {
-      return await this.fetchProxyArray(
+      const res = await this.fetchProxy(
         'googleWalkMatrixProxy',
         { origins: joinPoints(origins), destinations: joinPoints(dests) },
         () => {
@@ -231,14 +232,17 @@ export class TransitApiClient {
           this.matrixElementCount += origins.length * dests.length;
         },
       );
+      const decoded = decodeJson(res);
+      if (!isArray(decoded)) throw new RouteException('MATRIX_NOT_ARRAY');
+      return decoded;
     } catch (error) {
       if (error instanceof RouteException) return null;
       throw error;
     }
   }
 
-  fetchWalkRoute(origin: GeoPoint, dest: GeoPoint): Promise<JsonMap> {
-    return this.fetchProxy(
+  async fetchWalkRoute(origin: GeoPoint, dest: GeoPoint): Promise<JsonMap> {
+    const res = await this.fetchProxy(
       'googleWalkProxy',
       {
         start: `${dartDouble(origin.lat)},${dartDouble(origin.lng)}`,
@@ -246,16 +250,17 @@ export class TransitApiClient {
       },
       () => this.walkCallCount++,
     );
+    return decodeJsonMap(res);
   }
 
-  fetchExactWalkMax(
+  async fetchExactWalkMax(
     origin: GeoPoint,
     goal: GeoPoint,
     departureAt: Date,
     budgetMin: number,
     { transfers = false }: { transfers?: boolean } = {},
   ): Promise<JsonMap> {
-    return this.fetchProxy(
+    const res = await this.fetchProxy(
       'exactWalkMax',
       {
         origin: `${dartDouble(origin.lat)},${dartDouble(origin.lng)}`,
@@ -266,15 +271,16 @@ export class TransitApiClient {
       },
       () => this.exactCallCount++,
     );
+    return decodeJsonMap(res);
   }
 
-  fetchRideDeparture(
+  async fetchRideDeparture(
     at: Date,
     board: GeoPoint,
     alight: GeoPoint,
     names: { boardName: string; alightName: string; line: string },
   ): Promise<JsonMap> {
-    return this.fetchProxy(
+    const res = await this.fetchProxy(
       'rideDepartures',
       {
         at: formatJstInstant(at),
@@ -287,6 +293,7 @@ export class TransitApiClient {
       () => this.rideDepartureCallCount++,
       rideDepartureTimeout,
     );
+    return decodeJsonMap(res);
   }
 
   private async fetchProxy(
@@ -294,7 +301,7 @@ export class TransitApiClient {
     params: Record<string, string>,
     onIssued: () => void,
     timeout?: Duration,
-  ): Promise<JsonMap> {
+  ): Promise<HttpResponse> {
     const res = await this.getOrTimeout(this.proxy, buildUri(this.proxyBase, `/${path}`, params), {
       deadlineApplies: false,
       timeout,
@@ -303,26 +310,7 @@ export class TransitApiClient {
     if (res.statusCode !== 200) {
       throw new RouteException(`HTTP ${res.statusCode}`);
     }
-    return decodeJsonMap(res);
-  }
-
-  private async fetchProxyArray(
-    path: string,
-    params: Record<string, string>,
-    onIssued: () => void,
-  ): Promise<unknown[]> {
-    const res = await this.getOrTimeout(this.proxy, buildUri(this.proxyBase, `/${path}`, params), {
-      deadlineApplies: false,
-      onIssued,
-    });
-    if (res.statusCode !== 200) {
-      throw new RouteException(`HTTP ${res.statusCode}`);
-    }
-    const decoded = decodeJson(res);
-    if (!isArray(decoded)) {
-      throw new RouteException('MATRIX_NOT_ARRAY');
-    }
-    return decoded;
+    return res;
   }
 
   private getOrTimeout(
@@ -363,7 +351,9 @@ export class TransitApiClient {
     try {
       options.onIssued?.();
       const request = client.get(uri);
-      return await (remaining === null ? request : withDeadline(request, remaining));
+      return await (remaining === null
+        ? request
+        : withTimeout(request, remaining, `deadline exceeded after ${remaining}ms`));
     } catch (error) {
       if (error instanceof TimeoutException) {
         throw new RouteException('TIMEOUT');
@@ -380,17 +370,6 @@ export class TransitApiClient {
     this.transit?.close();
     this.proxy?.close();
   }
-}
-
-function withDeadline<T>(promise: Promise<T>, limit: Duration): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const expiry = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new TimeoutException(`deadline exceeded after ${limit}ms`)),
-      limit,
-    );
-  });
-  return Promise.race([promise, expiry]).finally(() => clearTimeout(timer));
 }
 
 function isTransient(error: unknown): boolean {

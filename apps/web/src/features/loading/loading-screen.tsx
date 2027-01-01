@@ -40,7 +40,7 @@ export function LoadingScreen({ store }: LoadingScreenProps) {
 
   const progress = useRampedProgress(progressFloor(routePhase));
 
-  const budget = TimeValue.formatBudgetJp(budgetMinutes(departure, arrival));
+  const budget = TimeValue.formatBudget(budgetMinutes(departure, arrival));
   const subtitle =
     destination !== null && destination !== ''
       ? `${destination} まで · 制限 ${budget}`

@@ -51,11 +51,11 @@ export class TimeValue {
   }
 
   static formatBudget(minutes: number): string {
-    return formatBudgetText(minutes);
-  }
-
-  static formatBudgetJp(minutes: number): string {
-    return formatBudgetText(minutes);
+    if (minutes <= 0) return '— ';
+    const h = Math.trunc(minutes / 60);
+    const m = minutes % 60;
+    if (h > 0) return `${h}時間 ${pad2(m)}分`;
+    return `${m}分`;
   }
 }
 
@@ -83,12 +83,4 @@ const pad2 = (n: number): string => String(n).padStart(2, '0');
 
 function weekdayJp(d: Date): string {
   return ['月', '火', '水', '木', '金', '土', '日'][(d.getDay() + 6) % 7];
-}
-
-function formatBudgetText(minutes: number): string {
-  if (minutes <= 0) return '— ';
-  const h = Math.trunc(minutes / 60);
-  const m = minutes % 60;
-  if (h > 0) return `${h}時間 ${pad2(m)}分`;
-  return `${m}分`;
 }

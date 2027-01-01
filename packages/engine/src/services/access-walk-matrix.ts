@@ -1,14 +1,11 @@
 import { dartRound } from '../dart-number';
 import { isRecord } from '../json';
-import type { GeoPoint } from '../models/geo-point';
+import { coordKey, type GeoPoint } from '../models/geo-point';
 
 export const maxWalkMatrixElements = 25;
 
 export function walkCacheKey(origin: GeoPoint, dest: GeoPoint): string {
-  return (
-    `${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}` +
-    `|${dest.lat.toFixed(5)},${dest.lng.toFixed(5)}`
-  );
+  return `${coordKey(origin)}|${coordKey(dest)}`;
 }
 
 export interface AccessWalkDemand {

@@ -20,6 +20,7 @@ import { RouteException } from './route-service';
 import { parsePackRide, type PackRide } from './pack-departures';
 import type { LastResortBus, SearchSession, WalkLegCache } from './search-session';
 import type { TransitApiClient } from './transit-api-client';
+import { keepNewestSources } from './timetable-sources';
 import { parseGuidancePlan, type TransitOption } from './transit-plan-parser';
 
 export interface Selection {
@@ -593,12 +594,7 @@ export class CandidateMeasurer {
     }
     const { ride } = answer;
     if (ride === null || ride.dep.getTime() < boardAt.getTime()) return null;
-    for (const source of answer.sources) {
-      const seen = this.packSources.get(source.feedId);
-      if (seen === undefined || seen.fetchedAt.getTime() < source.fetchedAt.getTime()) {
-        this.packSources.set(source.feedId, source);
-      }
-    }
+    keepNewestSources(this.packSources, answer.sources);
     this.packBoardingLegCount++;
     return ride;
   }

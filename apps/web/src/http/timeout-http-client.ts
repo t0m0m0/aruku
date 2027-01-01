@@ -1,4 +1,4 @@
-import { TimeoutException } from '@aruku/engine/services/http-client';
+import { withTimeout } from '@aruku/engine/promises';
 import { seconds, type Duration } from '@aruku/engine/time';
 
 import {
@@ -42,14 +42,6 @@ export class TimeoutHttpClient extends BaseHttpClient {
   close(): void {
     this.inner.close();
   }
-}
-
-function withTimeout<T>(promise: Promise<T>, limit: Duration, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const expiry = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new TimeoutException(message)), limit);
-  });
-  return Promise.race([promise, expiry]).finally(() => clearTimeout(timer));
 }
 
 function withIdleTimeout(

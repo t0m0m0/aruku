@@ -1,6 +1,6 @@
 import { dartRound } from '../dart-number';
 import { intOr, isRecord, type JsonMap } from '../json';
-import { GeoPoint } from '../models/geo-point';
+import { coordKey, GeoPoint } from '../models/geo-point';
 import {
   RouteSegment,
   SegmentType,
@@ -45,7 +45,7 @@ import {
   timetableSources,
 } from './exact-walk-candidates';
 import { TimeoutException, type HttpClient } from './http-client';
-import { ignore, withGrace } from '../promises';
+import { ignore, withTimeout } from '../promises';
 import {
   ArrivalWaveOutcome,
   BestEffortLedger,
@@ -57,6 +57,7 @@ import {
 import {
   arrivalMinutes,
   buildRoutePlan,
+  budgetMinutes,
   effectiveOffset,
   kcalPerKm,
   trainMetersPerMinute,
@@ -66,6 +67,7 @@ import { RouteException, RoutePhase, type PlanArgs, type SearchEngine } from './
 import { runExactWalkAb } from './exact-walk-ab';
 import { SearchDeadline } from './search-deadline';
 import { LastResortBus, SearchSession, WalkLegCache } from './search-session';
+import { mergeTimetableSources } from './timetable-sources';
 import { parseGuidancePlan, type TransitOption } from './transit-plan-parser';
 import { TransitApiClient } from './transit-api-client';
 
@@ -193,7 +195,7 @@ export class TransitRouteService implements SearchEngine {
     if (!this.api.hasTransitApi) throw new RouteException('NO_TRANSIT_API');
     if (origin === null) throw new RouteException('NO_ORIGIN');
     if (destinationLatLng === null) throw new RouteException('NO_DESTINATION');
-    const budgetMin = budgetMinutesOf(departure, arrival);
+    const budgetMin = budgetMinutes(departure, arrival);
 
     const metrics = new RouteSearchMetrics();
     const totalSw = startedStopwatch();
@@ -230,7 +232,10 @@ export class TransitRouteService implements SearchEngine {
 
     onProgress?.(RoutePhase.walkability);
 
-    const exactGraced = exactWave === null ? null : withGrace(exactWave, this.exactWalkMaxGrace);
+    const exactGraced =
+      exactWave === null
+        ? null
+        : withTimeout(exactWave, this.exactWalkMaxGrace, graceExceeded(this.exactWalkMaxGrace));
     if (exactGraced !== null) {
       ignore(exactGraced);
       void exactGraced.then(
@@ -242,7 +247,10 @@ export class TransitRouteService implements SearchEngine {
     const wave =
       arrivalWave === null
         ? { outcome: null, fresh: [] }
-        : await this.arrivalWaveOptions(withGrace(arrivalWave, this.arrivalWaveGrace), options);
+        : await this.arrivalWaveOptions(
+            withTimeout(arrivalWave, this.arrivalWaveGrace, graceExceeded(this.arrivalWaveGrace)),
+            options,
+          );
     metrics.arrivalWaveOutcome = wave.outcome;
     metrics.arrivalWaveOptions = wave.fresh.length;
 
@@ -1291,9 +1299,7 @@ export class TransitRouteService implements SearchEngine {
   }
 
   private corridorFingerprint(polyline: GeoPoint[]): string {
-    return evenSample(polyline, corridorFingerprintSamples)
-      .map((p) => coordKey(p))
-      .join(',');
+    return evenSample(polyline, corridorFingerprintSamples).map(coordKeyOrDash).join(',');
   }
 
   private hybridKey(c: RouteCandidate): string {
@@ -1301,8 +1307,8 @@ export class TransitRouteService implements SearchEngine {
       .map(
         (s) =>
           `${s.type}:${s.line ?? ''}:` +
-          `${coordKey(s.polyline.length > 0 ? s.polyline[0] : null)}>` +
-          coordKey(s.polyline.length > 0 ? s.polyline[s.polyline.length - 1] : null),
+          `${coordKeyOrDash(s.polyline.length > 0 ? s.polyline[0] : null)}>` +
+          coordKeyOrDash(s.polyline.length > 0 ? s.polyline[s.polyline.length - 1] : null),
       )
       .join('|');
   }
@@ -1431,14 +1437,6 @@ class CorridorStop {
   ) {}
 }
 
-function budgetMinutesOf(departure: TimeValue, arrival: TimeValue): number {
-  return (
-    arrival.totalMinutes +
-    effectiveOffset(arrival) * 24 * 60 -
-    (departure.totalMinutes + effectiveOffset(departure) * 24 * 60)
-  );
-}
-
 function displayName(override: string | null, fallback: string): string {
   const name = override?.trim();
   return name !== undefined && name.length > 0 ? name : fallback;
@@ -1471,23 +1469,16 @@ export function standardTransitSummary(
   return best;
 }
 
-function coordKey(p: GeoPoint | null): string {
-  return p === null ? '-' : `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
+function coordKeyOrDash(p: GeoPoint | null): string {
+  return p === null ? '-' : coordKey(p);
+}
+
+function graceExceeded(limit: Duration): string {
+  return `grace exceeded after ${limit}ms`;
 }
 
 function isoOrEmpty(d: Date | null): string {
   return d === null ? '' : d.toISOString();
-}
-
-function mergeTimetableSources(...lists: (readonly TimetableSource[])[]): TimetableSource[] {
-  const byFeed = new Map<string, TimetableSource>();
-  for (const s of lists.flat()) {
-    const seen = byFeed.get(s.feedId);
-    if (seen === undefined || seen.fetchedAt.getTime() < s.fetchedAt.getTime()) {
-      byFeed.set(s.feedId, s);
-    }
-  }
-  return [...byFeed.values()];
 }
 
 function rideMinutes(o: TransitOption): number {
