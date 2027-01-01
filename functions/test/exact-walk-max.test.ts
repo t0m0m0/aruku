@@ -4,11 +4,11 @@ import {
   bestJourneys,
   compileTimetable,
   transferNeighbors,
-  type LatLng,
   type StationKey,
   type StopCall,
   type Timetable,
 } from '../src/exact-scan';
+import type { LatLng } from '../src/geo';
 import {
   EXACT_WALK_MAX_ELEMENTS,
   findExactWalkMax,

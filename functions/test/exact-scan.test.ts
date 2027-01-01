@@ -4,11 +4,11 @@ import {
   bestRides,
   compileTimetable,
   pickStopsToMeasure,
-  type LatLng,
   type MeasuredWalks,
   type StopCall,
   type Timetable,
 } from '../src/exact-scan';
+import type { LatLng } from '../src/geo';
 
 const EARTH_RADIUS_KM = 6371.0088;
 const pointAtKm = (km: number): LatLng => ({

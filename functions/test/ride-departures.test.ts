@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { compileTimetable, type LatLng, type StopCall, type Timetable } from '../src/exact-scan';
+import { compileTimetable, type StopCall, type Timetable } from '../src/exact-scan';
+import type { LatLng } from '../src/geo';
 import {
   findRideDeparture,
   resolveRideDeparture,

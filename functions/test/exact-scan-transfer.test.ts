@@ -8,13 +8,13 @@ import {
   transferNeighbors,
   type CompiledTimetable,
   type Journey,
-  type LatLng,
   type MeasuredWalks,
   type ScanQuery,
   type StopCall,
   type Timetable,
   type TransferNeighbors,
 } from '../src/exact-scan';
+import type { LatLng } from '../src/geo';
 
 const EARTH_RADIUS_KM = 6371.0088;
 const pointAtKm = (km: number): LatLng => ({
