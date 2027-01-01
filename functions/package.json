@@ -27,13 +27,13 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.1",
-    "@types/node": "^22.10.5",
+    "@types/node": "^22.20.8",
     "dependency-cruiser": "^18.8.0",
     "firebase": "^12.15.0",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2007",
-    "typescript": "^5.6.3",
-    "vitest": "^4.1.6"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "private": true,
   "overrides": {

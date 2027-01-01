@@ -1,4 +1,6 @@
-import ts from 'typescript';
+import { SyntaxKind, type Node, type SourceFile } from 'typescript/ast';
+import { createScanner } from 'typescript/ast/scanner';
+import { API } from 'typescript/sync';
 
 export interface ForbiddenComment {
   readonly line: number;
@@ -76,17 +78,16 @@ export function isAllowedComment(path: string, text: string): boolean {
   return JS_FILE.test(path) && isJsDocTypeOnly(text);
 }
 
-function scriptKindOf(path: string): ts.ScriptKind {
-  if (path.endsWith('.tsx')) return ts.ScriptKind.TSX;
-  if (path.endsWith('.ts')) return ts.ScriptKind.TS;
-  return ts.ScriptKind.JS;
+const COMMENT_KINDS = new Set<SyntaxKind>([
+  SyntaxKind.SingleLineCommentTrivia,
+  SyntaxKind.MultiLineCommentTrivia,
+]);
+
+function isJsDocNode(node: Node): boolean {
+  return node.kind >= SyntaxKind.FirstJSDocNode && node.kind <= SyntaxKind.LastJSDocNode;
 }
 
-function isJsDocNode(node: ts.Node): boolean {
-  return node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode;
-}
-
-function collectTokens(node: ts.Node, sourceFile: ts.SourceFile, tokens: ts.Node[]): void {
+function collectTokens(node: Node, sourceFile: SourceFile, tokens: Node[]): void {
   const children = node.getChildren(sourceFile).filter((child) => !isJsDocNode(child));
   if (children.length === 0) {
     tokens.push(node);
@@ -95,52 +96,47 @@ function collectTokens(node: ts.Node, sourceFile: ts.SourceFile, tokens: ts.Node
   for (const child of children) collectTokens(child, sourceFile, tokens);
 }
 
-const COMMENT_KINDS = new Set<ts.SyntaxKind>([
-  ts.SyntaxKind.SingleLineCommentTrivia,
-  ts.SyntaxKind.MultiLineCommentTrivia,
-  ts.SyntaxKind.ShebangTrivia,
-]);
-
 function commentsInTrivia(
-  sourceFile: ts.SourceFile,
+  sourceFile: SourceFile,
   start: number,
   end: number,
-): { pos: number; kind: ts.SyntaxKind; text: string }[] {
-  const scanner = ts.createScanner(
-    ts.ScriptTarget.Latest,
+): { pos: number; text: string }[] {
+  const scanner = createScanner(
     false,
     sourceFile.languageVariant,
     sourceFile.text,
-    undefined,
     start,
     end - start,
   );
-  const found: { pos: number; kind: ts.SyntaxKind; text: string }[] = [];
-  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+  const found: { pos: number; text: string }[] = [];
+  for (let kind = scanner.scan(); kind !== SyntaxKind.EndOfFile; kind = scanner.scan()) {
     if (COMMENT_KINDS.has(kind)) {
-      found.push({ pos: scanner.getTokenStart(), kind, text: scanner.getTokenText() });
+      found.push({ pos: scanner.getTokenStart(), text: scanner.getTokenText() });
     }
   }
   return found;
 }
 
+let api: API | undefined;
+
 export function findForbiddenComments(path: string, source: string): ForbiddenComment[] {
-  const sourceFile = ts.createSourceFile(
-    path,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    scriptKindOf(path),
-  );
-  const tokens: ts.Node[] = [];
+  api ??= new API();
+  const parsed = api.createSourceFile(path, source);
+  try {
+    return forbiddenCommentsIn(path, parsed.sourceFile);
+  } finally {
+    parsed.dispose();
+  }
+}
+
+function forbiddenCommentsIn(path: string, sourceFile: SourceFile): ForbiddenComment[] {
+  const tokens: Node[] = [];
   collectTokens(sourceFile, sourceFile, tokens);
 
   const forbidden: ForbiddenComment[] = [];
   for (const token of tokens) {
-    if (token.kind === ts.SyntaxKind.JsxText) continue;
-    const start = token.getStart(sourceFile);
-    for (const comment of commentsInTrivia(sourceFile, token.pos, start)) {
-      if (comment.kind === ts.SyntaxKind.ShebangTrivia) continue;
+    if (token.kind === SyntaxKind.JsxText) continue;
+    for (const comment of commentsInTrivia(sourceFile, token.pos, token.getStart(sourceFile))) {
       if (isAllowedComment(path, comment.text)) continue;
       const { line } = sourceFile.getLineAndCharacterOfPosition(comment.pos);
       forbidden.push({ line: line + 1, text: comment.text });
