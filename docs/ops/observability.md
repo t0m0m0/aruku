@@ -29,7 +29,7 @@ Places / Google Routes への薄いプロキシ（`placesProxy`, `googleWalkProx
 | `timetable_day_throttled` | 同上（`functions/src/timetable-pack/load.ts`。今日と明日以外の運行日の組み立てを、インスタンスごとに1分1回へ間引いたとき。要求は 503 になる・#506） | `serviceDate`, `status`（`throttled`） | warn |
 | `route_metrics` | `clientLog`（ブラウザが経路検索を1回終えるごと・#562） | `metrics`（入れ子。エンジンの `RouteSearchMetrics` のうち数値・真偽値のフィールドだけ。例: `guidanceMs`, `http`, `boardSearchActivated`。英数字名で128個まで。文字列・配列・null は捨てる） | info |
 | `client_error` | `clientLog`（ブラウザの未捕捉の例外・処理されなかった Promise の拒否・取り消し以外の経路検索の失敗・#562。1ページで10件まで） | `source`（`window_error`\|`unhandled_rejection`\|`route_search`）, `kind`（`route_search` のとき `RouteErrorKind`。ほかは `unknown`）, `name`（例外の型名）, `errorMessage`（サーバー側で URL・数字の並び・ASCII の外の文字を伏せ、200文字で切ったもの） | warn |
-| `rate_limit` | `checkRateLimit` 呼び出し元 | `decision`（`blocked`\|`fail-open`。`allowed`は型上のみ存在し実際には出力されない）, `reason`（`fail-open`のときのみ必ず付く。`config`\|`transient`） | blocked→warn, fail-open→error |
+| `rate_limit` | `checkRateLimit` 呼び出し元 | `decision`（`blocked`\|`fail-open`。許可した要求では出力しない）, `reason`（`fail-open`のときのみ必ず付く。`config`\|`transient`） | blocked→warn, fail-open→error |
 
 PII: 生IP・検索クエリ・座標・駅名はログに含まれない（`metrics.ts` 冒頭コメント）。
 
@@ -220,7 +220,7 @@ gcloud logging metrics create app_check_denied_count \
 
 ```yaml
 # rate_limit_decision_count.yaml
-description: "rate_limit イベントの件数（decision/reason別ラベル。blocked/fail-openのみ、allowedは出力されない）"
+description: "rate_limit イベントの件数（decision/reason別ラベル。blocked/fail-openのみ、許可した要求では出力しない）"
 filter: >-
   resource.type="cloud_run_revision"
   jsonPayload.event="rate_limit"
@@ -424,7 +424,7 @@ gcloud alpha monitoring policies create --policy-from-file=policy_latency_routes
 ## 7. 運用メモ
 
 - **IaC は無い:** 本リポジトリに Terraform 等は導入されていない。本書のログベース指標・アラートポリシーは `gcloud`／Console 上での手動作成が前提。定義の粒度は `google_logging_metric` / `google_monitoring_alert_policy` へそのまま移植できるよう揃えてある。
-- **ログ量・コストへの配慮:** `rate_limit` の `decision="allowed"` は `metrics.ts` の設計上意図的にログ出力されない（`logRateLimit` のコメント参照）。許可は毎リクエストで発生し件数が支配的なため、全件ログするとログ量・コストが膨らむ。運用上アラート対象になるのは `blocked`／`fail-open` のみであり、現状のログ契約で必要十分。
+- **ログ量・コストへの配慮:** `rate_limit` は、許可した要求では意図的に出力しない。許可は毎リクエストで発生し件数が支配的なため、全件ログするとログ量・コストが膨らむ。運用上アラート対象になるのは `blocked`／`fail-open` のみであり、現状のログ契約で必要十分。
 - **成功率の分母欠落に注意:** App Check 拒否率（§3.3）はレート制限前で弾かれるため「保護前の全リクエスト数」がログに存在せず、真の「率」ではなく絶対件数ベースの近似にとどまる。分母を厳密化するには `verifyAppCheck` 呼び出し自体をカウントするログの追加が要る。
 - **`exactWalkMax` のコールドスタートと `minInstances`:** 今は `minInstances` を設定していない。デプロイ後に
   `timetable_pack_load` の `loadMs` と、コールドスタート直後の `exact_walk_max` の `dayMs`（パックの読み込みと

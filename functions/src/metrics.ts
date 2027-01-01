@@ -64,13 +64,10 @@ export function logAppCheckDenied(params: AppCheckDeniedParams): void {
   });
 }
 
-export type RateLimitDecision = 'allowed' | 'blocked' | 'fail-open';
-
 export type FailOpenReason = 'config' | 'transient';
 
 export type RateLimitParams =
-  | { decision: Exclude<RateLimitDecision, 'fail-open'> }
-  | { decision: 'fail-open'; reason: FailOpenReason };
+  { decision: 'blocked' } | { decision: 'fail-open'; reason: FailOpenReason };
 
 export function logRateLimit(params: RateLimitParams): void {
   const payload = {
@@ -80,10 +77,8 @@ export function logRateLimit(params: RateLimitParams): void {
   };
   if (params.decision === 'fail-open') {
     logger.write({ severity: 'ERROR', message: 'rate_limit', ...payload });
-  } else if (params.decision === 'blocked') {
-    logger.warn('rate_limit', payload);
   } else {
-    logger.info('rate_limit', payload);
+    logger.warn('rate_limit', payload);
   }
 }
 

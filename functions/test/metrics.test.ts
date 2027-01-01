@@ -264,14 +264,6 @@ describe('logRateLimit', () => {
       decision: 'blocked',
     });
   });
-
-  it('decision=allowed は info ログを出す（型としては許容、通常は呼び出されない）', () => {
-    logRateLimit({ decision: 'allowed' });
-    expect(infoMock).toHaveBeenCalledWith('rate_limit', {
-      event: 'rate_limit',
-      decision: 'allowed',
-    });
-  });
 });
 
 describe('logRideDeparture (#553)', () => {
