@@ -86,9 +86,7 @@ exports[`plan: バス last-resort 再照会 (#250) > 固定応答で確定経路
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 11.5678802365096,
     "totalMin": 35,
-    "walkKm": 0,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.0&origins=35.0,139.0",
@@ -200,9 +198,7 @@ exports[`plan: バス last-resort 再照会 (#250) > 固定応答で確定経路
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 11.5678802365096,
     "totalMin": 35,
-    "walkKm": 0,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.0&origins=35.0,139.0",
@@ -314,9 +310,7 @@ exports[`plan: バス last-resort 再照会 (#250) > 固定応答で確定経路
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 11.5678802365096,
     "totalMin": 35,
-    "walkKm": 0,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.0&origins=35.0,139.0",
@@ -443,9 +437,7 @@ exports[`plan: 到着アンカー第2波 (#376) > 固定応答で確定経路・
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 9.108398955718883,
     "totalMin": 88,
-    "walkKm": 6.558000000000001,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.002;35.0,139.03;35.0,139.1&origins=35.0,139.0",
@@ -595,9 +587,7 @@ exports[`plan: 厳密走査の候補 exactWalkMax (#460) > 同じ実行の中の
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 9.107970576414347,
     "totalMin": 97,
-    "walkKm": 7.013,
   },
   "requests": [
     "https://proxy.example.com/exactWalkMax?budgetMin=100&departAt=2026-06-27T09:00:00+09:00&goal=35.0,139.1&origin=35.0,139.0&transfers=1",
@@ -727,9 +717,7 @@ exports[`plan: 厳密走査の候補 exactWalkMax (#460) > 同じ実行の中の
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 9.108141926262071,
     "totalMin": 93,
-    "walkKm": 6.8309999999999995,
   },
   "requests": [
     "https://proxy.example.com/exactWalkMax?budgetMin=100&departAt=2026-06-27T09:00:00+09:00&goal=35.0,139.1&origin=35.0,139.0&transfers=1",
@@ -859,9 +847,7 @@ exports[`plan: 厳密走査の候補 exactWalkMax (#460) > 同じ実行の中の
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 9.108141926262071,
     "totalMin": 93,
-    "walkKm": 6.8309999999999995,
   },
   "requests": [
     "https://proxy.example.com/exactWalkMax?budgetMin=100&departAt=2026-06-27T09:00:00+09:00&goal=35.0,139.1&origin=35.0,139.0",
@@ -992,9 +978,7 @@ exports[`plan: 崩壊見込みの board-search を enrich と並行に起動す�
     },
     "timetableSources": [],
     "to": "降車駅",
-    "totalKm": 47.9117138499774,
     "totalMin": 58,
-    "walkKm": 3.553,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.003;35.0,139.25;35.0,139.49&origins=35.0,139.0",
@@ -1092,9 +1076,7 @@ exports[`plan: 崩壊見込みの board-search を enrich と並行に起動す�
     },
     "timetableSources": [],
     "to": "降車駅",
-    "totalKm": 910.856,
     "totalMin": 11380,
-    "walkKm": 910.856,
   },
   "requests": null,
 }
@@ -1184,9 +1166,7 @@ exports[`plan: 時刻なしハイブリッドの実発車時刻検証（approach
     },
     "timetableSources": [],
     "to": "終着駅",
-    "totalKm": 27.326,
     "totalMin": 342,
-    "walkKm": 27.326,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.0;35.0,139.3&origins=35.0,139.0",
@@ -1307,9 +1287,7 @@ exports[`plan: 時刻なしハイブリッドの実発車時刻検証（approach
     },
     "timetableSources": [],
     "to": "終着駅",
-    "totalKm": 27.325425636154733,
     "totalMin": 295,
-    "walkKm": 20.494,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.0;35.0,139.075;35.0,139.15;35.0,139.225;35.0,139.3&origins=35.0,139.0",
@@ -1421,9 +1399,7 @@ exports[`plan: 標準乗換 > 固定応答で確定経路・上流への要求�
     },
     "timetableSources": [],
     "to": "新宿駅",
-    "totalKm": 5.532,
     "totalMin": 69,
-    "walkKm": 5.532,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.6812,139.7671;35.6916,139.7706;35.6909,139.7003;35.69,139.7&origins=35.68,139.76",
@@ -1550,9 +1526,7 @@ exports[`plan: 標準乗換 > 固定応答で確定経路・上流への要求�
     },
     "timetableSources": [],
     "to": "新宿駅",
-    "totalKm": 8.307095003889389,
     "totalMin": 46,
-    "walkKm": 0.759,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.6812,139.7671;35.6916,139.7706;35.69,139.7&origins=35.68,139.76",
@@ -1676,9 +1650,7 @@ exports[`plan: 路線ごとのアクセス徒歩実測を検索単位で集約�
     },
     "timetableSources": [],
     "to": "目的地",
-    "totalKm": 9.108398955718883,
     "totalMin": 88,
-    "walkKm": 6.558000000000001,
   },
   "requests": [
     "https://proxy.example.com/googleWalkMatrixProxy?destinations=35.0,139.002;35.0,139.03;35.0,139.1&origins=35.0,139.0",

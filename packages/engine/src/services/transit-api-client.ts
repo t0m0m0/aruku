@@ -126,10 +126,6 @@ export class TransitApiClient {
     return this.rideDepartureCallCount;
   }
 
-  get transitBaseUrl(): string {
-    return this.transitBase;
-  }
-
   get hasTransitApi(): boolean {
     return this.transitBase.length > 0;
   }

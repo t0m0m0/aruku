@@ -39,16 +39,6 @@ export class RouteCandidate {
     const transitSegmentCount = this.segments.filter((s) => s.type !== SegmentType.walk).length;
     return transitSegmentCount === 0 ? 0 : transitSegmentCount - 1;
   }
-
-  get totalKm(): number {
-    return this.segments.reduce((a, s) => a + (s.km ?? 0), 0);
-  }
-
-  get walkKm(): number {
-    return this.segments
-      .filter((s) => s.type === SegmentType.walk)
-      .reduce((a, s) => a + (s.km ?? 0), 0);
-  }
 }
 
 export interface SelectBestRouteArgs {

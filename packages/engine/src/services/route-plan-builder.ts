@@ -180,10 +180,6 @@ export function buildRoutePlan(args: BuildRoutePlanArgs): RoutePlan {
 
   const segments = mergeConsecutiveWalks(args.segments.filter((s) => !s.isZeroWalk));
 
-  const totalKm = segments.reduce((a, s) => a + (s.km ?? 0), 0);
-  const walkKm = segments
-    .filter((s) => s.type === SegmentType.walk)
-    .reduce((a, s) => a + (s.km ?? 0), 0);
   const kcal = segments
     .filter((s) => s.type === SegmentType.walk)
     .reduce((a, s) => a + (s.kcal ?? 0), 0);
@@ -247,12 +243,9 @@ export function buildRoutePlan(args: BuildRoutePlanArgs): RoutePlan {
   return new RoutePlan({
     from,
     to,
-    totalKm,
     totalMin,
     budgetMin,
     kcal,
-    walkKm,
-    walkRatio: totalKm === 0 ? 0 : walkKm / totalKm,
     segments,
     timelineNodes: nodes,
     standardTransit: args.standardTransit ?? null,

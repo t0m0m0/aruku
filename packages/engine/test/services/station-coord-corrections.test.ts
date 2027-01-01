@@ -21,11 +21,11 @@ describe('correctStationCoord（#515）', () => {
     expect(correctStationCoord(new GeoPoint(36.063011, 139.667342))).not.toBeNull();
   });
 
-  it('補正した点は heading を引き継がない新しい点で、元の点は変えない', () => {
+  it('補正しても元の点は変えない', () => {
     const raw = new GeoPoint(36.06301, 139.66734);
-    const corrected = correctStationCoord(raw)!;
-    expect(corrected.heading).toBeNull();
+    expect(correctStationCoord(raw)).not.toBeNull();
     expect(raw.lat).toBe(36.06301);
+    expect(raw.lng).toBe(139.66734);
   });
 });
 

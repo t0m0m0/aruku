@@ -432,11 +432,9 @@ const fingerprint = (
     plan: {
       from: plan.from,
       to: plan.to,
-      totalKm: plan.totalKm,
       totalMin: plan.totalMin,
       budgetMin: plan.budgetMin,
       kcal: plan.kcal,
-      walkKm: plan.walkKm,
       standardTransit: plan.standardTransit,
       timetableSources: plan.timetableSources,
       segments: plan.segments.map((s) => ({
@@ -995,7 +993,6 @@ describe('basesForHybrid: 路線ファミリ別 base 選定 (#292)', () => {
       corridors: [
         new TransitCorridor({
           legIndex: 0,
-          geometrySource: 'stopOrder',
           coords,
         }),
       ],
@@ -1095,7 +1092,6 @@ describe('basesForHybrid: 路線ファミリ別 base 選定 (#292)', () => {
       corridors: [
         new TransitCorridor({
           legIndex: 0,
-          geometrySource: 'stopOrder',
           coords,
         }),
       ],

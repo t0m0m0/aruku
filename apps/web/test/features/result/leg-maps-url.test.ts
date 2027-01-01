@@ -35,12 +35,9 @@ function plan(segments: RouteSegment[], from: string = ja.searchCurrentLocationN
   return new RoutePlan({
     from,
     to: '渋谷ヒカリエ',
-    totalKm: 5.2,
     totalMin: 60,
     budgetMin: 90,
     kcal: 210,
-    walkKm: 4.1,
-    walkRatio: 0.79,
     segments,
     timelineNodes: [],
   });

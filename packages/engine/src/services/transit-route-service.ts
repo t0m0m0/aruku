@@ -1110,20 +1110,14 @@ export class TransitRouteService implements SearchEngine {
   ): RouteCandidate[] {
     const result: RouteCandidate[] = [];
     for (const b of frontier.boarding) {
-      const walk1 = this.measuredWalkSeg(
-        origin,
-        stops[b].coord,
-        base.from,
-        stops[b].name,
-        measured,
-      );
+      const walk1 = this.measuredWalkSeg(origin, stops[b].coord, base.from, '', measured);
       for (const a of frontier.alighting) {
         if (a <= b) continue;
         if (stops[a].section !== stops[b].section) continue;
         const rideKm = railKm(stops, b, a);
         const ride = dartRound((rideKm * 1000) / trainMetersPerMinute);
         if (ride < 0) continue;
-        const walk2 = this.measuredWalkSeg(stops[a].coord, goal, stops[a].name, base.to, measured);
+        const walk2 = this.measuredWalkSeg(stops[a].coord, goal, '', base.to, measured);
         result.push(
           new RouteCandidate({
             from: base.from,
@@ -1132,8 +1126,8 @@ export class TransitRouteService implements SearchEngine {
               ...(walk1.minutes > 0 ? [walk1] : []),
               new RouteSegment({
                 type: stops[b].type,
-                fromName: stops[b].name,
-                toName: stops[a].name,
+                fromName: '',
+                toName: '',
                 minutes: ride,
                 km: rideKm,
                 line: stops[b].line,
@@ -1435,10 +1429,6 @@ class CorridorStop {
     readonly line: string | null,
     readonly type: SegmentType,
   ) {}
-
-  get name(): string {
-    return '';
-  }
 }
 
 function budgetMinutesOf(departure: TimeValue, arrival: TimeValue): number {

@@ -873,15 +873,24 @@ describe('上流 HTTP 往復本数の計測 (#309)', () => {
 });
 
 describe('baseUrl 正規化', () => {
-  it('transitBaseUrl 末尾スラッシュを除去する', () => {
+  it('transitBaseUrl 末尾スラッシュを除去し二重スラッシュを防ぐ', async () => {
+    let captured!: URL;
     const c = client(
-      mockClient(() => jsonResponse({})),
-      {
-        transitBase: 'https://transit.example///',
-      },
+      mockClient((url) => {
+        captured = url;
+        return jsonResponse({});
+      }),
+      { transitBase: 'https://transit.example///' },
     );
-    expect(c.transitBaseUrl).toEqual('https://transit.example');
     expect(c.hasTransitApi).toBe(true);
+    await c.fetchGuidanceAt(
+      new GeoPoint(35.1, 139.2),
+      new GeoPoint(35.3, 139.4),
+      dateTime(2026, 6, 27, 9, 5),
+      { purpose: 'initial' },
+    );
+    expect(captured.origin).toEqual('https://transit.example');
+    expect(captured.pathname).toEqual('/api/v1/guidance/plan');
   });
 
   it('空の transitBaseUrl は hasTransitApi=false', () => {

@@ -32,19 +32,16 @@ export class TransitOption {
 
 export interface TransitCorridorInit {
   legIndex: number;
-  geometrySource: string;
   coords: GeoPoint[];
 }
 
 export class TransitCorridor {
   constructor(init: TransitCorridorInit) {
     this.legIndex = init.legIndex;
-    this.geometrySource = init.geometrySource;
     this.coords = init.coords;
   }
 
   readonly legIndex: number;
-  readonly geometrySource: string;
   readonly coords: GeoPoint[];
 }
 
@@ -133,7 +130,6 @@ function parseOption(
       case 'transit': {
         const seg = ti < transitMapSegs.length ? transitMapSegs[ti] : null;
         const coords = seg !== null ? readCoords(seg['polyline']).coords : [];
-        const geom = (seg === null ? null : asString(seg['geometrySource'])) ?? '';
         const depSec = truncToInt(asNum(leg['departureSecs']));
         const arrSec = truncToInt(asNum(leg['arrivalSecs']));
         const segType = segmentTypeForMode(leg['mode']) ?? SegmentType.train;
@@ -151,7 +147,7 @@ function parseOption(
             polyline: coords,
           }),
         );
-        corridors.push(new TransitCorridor({ legIndex: ti, geometrySource: geom, coords }));
+        corridors.push(new TransitCorridor({ legIndex: ti, coords }));
         ti++;
         break;
       }
