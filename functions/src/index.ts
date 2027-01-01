@@ -31,7 +31,7 @@ import {
   type MatrixElement,
 } from './exact-walk-max';
 import { parseRideDepartureQuery, resolveRideDeparture } from './ride-departures';
-import type { LatLng } from './exact-scan';
+import type { LatLng } from './geo';
 
 export {
   checkRateLimit,

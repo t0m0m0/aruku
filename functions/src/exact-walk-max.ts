@@ -5,10 +5,10 @@ import {
   WALK_METERS_PER_MINUTE,
   type CompiledTimetable,
   type JourneyLeg,
-  type LatLng,
   type TimetableStop,
   type TransferNeighbors,
 } from './exact-scan';
+import type { LatLng } from './geo';
 
 const MAX_STOPS_PER_SIDE = 12;
 export const EXACT_WALK_MAX_ELEMENTS = MAX_STOPS_PER_SIDE * 2;

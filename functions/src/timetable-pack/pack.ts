@@ -1,4 +1,5 @@
 import type { StopCall, Timetable } from '../exact-scan';
+import { metersBetween } from '../geo';
 import { readCsv } from './csv';
 
 export const PACK_FORMAT_VERSION = 1;
@@ -377,7 +378,7 @@ function groupStations(pack: TimetablePack): void {
       for (let b = a + 1; b < members.length; b++) {
         const sa = pack.stops[members[a]];
         const sb = pack.stops[members[b]];
-        if (metersBetween(sa, sb) <= SAME_STATION_MAX_METERS) {
+        if (metersBetween(sa, sb.lat, sb.lng) <= SAME_STATION_MAX_METERS) {
           parent[find(members[a])] = find(members[b]);
         }
       }
@@ -404,14 +405,4 @@ function groupStations(pack: TimetablePack): void {
     st.lat = sums[i].lat / sums[i].n;
     st.lng = sums[i].lng / sums[i].n;
   });
-}
-
-function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const toRad = Math.PI / 180;
-  const dLat = (b.lat - a.lat) * toRad;
-  const dLng = (b.lng - a.lng) * toRad;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a.lat * toRad) * Math.cos(b.lat * toRad) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
 }

@@ -1,7 +1,4 @@
-export interface LatLng {
-  lat: number;
-  lng: number;
-}
+import { EARTH_RADIUS_M, metersBetween, type LatLng } from './geo';
 
 export interface TimetableStop extends LatLng {
   name: string;
@@ -69,7 +66,6 @@ export interface Ride {
 }
 
 export const WALK_METERS_PER_MINUTE = 80;
-const EARTH_RADIUS_M = 6371008.8;
 
 export type TimetableColumns = Omit<
   CompiledTimetable,
@@ -763,12 +759,5 @@ function upperBound(arr: Int32Array, lo: number, hi: number, value: number): num
 }
 
 function straightWalkSec(p: LatLng, lat: number, lng: number): number {
-  const toRad = Math.PI / 180;
-  const dLat = (lat - p.lat) * toRad;
-  const dLng = (lng - p.lng) * toRad;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(p.lat * toRad) * Math.cos(lat * toRad) * Math.sin(dLng / 2) ** 2;
-  const meters = 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
-  return (meters / WALK_METERS_PER_MINUTE) * 60;
+  return (metersBetween(p, lat, lng) / WALK_METERS_PER_MINUTE) * 60;
 }
