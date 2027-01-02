@@ -43,7 +43,6 @@ export interface TransitApiClientInit {
 
 export interface RequestOptions {
   deadlineApplies?: boolean;
-  timeout?: Duration;
   onIssued?: () => void;
 }
 
@@ -274,11 +273,9 @@ export class TransitApiClient {
     path: string,
     params: Record<string, string>,
     onIssued: () => void,
-    timeout?: Duration,
   ): Promise<HttpResponse> {
     const res = await this.getOrTimeout(this.proxy, buildUri(this.proxyBase, `/${path}`, params), {
       deadlineApplies: false,
-      timeout,
       onIssued,
     });
     if (res.statusCode !== 200) {
@@ -293,8 +290,7 @@ export class TransitApiClient {
     options: RequestOptions,
   ): Promise<HttpResponse> {
     this.cancellation?.throwIfCanceled();
-    const remaining =
-      (options.deadlineApplies ?? true) ? this.deadline.remaining : (options.timeout ?? null);
+    const remaining = (options.deadlineApplies ?? true) ? this.deadline.remaining : null;
     if (remaining === durationZero) throw new RouteException('TIMEOUT');
     if (client === null) {
       throw new Error('TransitApiClient: no HTTP client was injected');
