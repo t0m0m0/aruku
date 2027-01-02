@@ -380,7 +380,7 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
         },
       },
     });
-    expect(res.body).toEqual({ status: 'ZERO_RESULTS', predictions: [], places: [] });
+    expect(res.body).toEqual({ places: [] });
   });
 
   it('placesProxy autocomplete: lat/lon を origin として送る（距離取得・#146 C案）', async () => {
@@ -409,7 +409,7 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
     expect(cap.sent()).not.toHaveProperty('origin');
   });
 
-  it('placesProxy autocomplete: 切り替えの間は、画面が要る項目の形と旧形式の両方を返す（#571）', async () => {
+  it('placesProxy autocomplete: 画面が要る項目だけを返す（#571）', async () => {
     mockUpstream({
       suggestions: [
         {
@@ -428,19 +428,23 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
       res,
     );
     expect(res.body).toEqual({
-      status: 'OK',
-      predictions: [
-        {
-          place_id: 'id_a',
-          description: 'Aビル, 東京都',
-          terms: [{ value: 'Aビル' }, { value: '東京都' }],
-        },
-      ],
       places: [{ placeId: 'id_a', name: 'Aビル', address: '東京都' }],
     });
   });
 
-  it('placesProxy details: 切り替えの間は、座標だけの形と旧形式の両方を返す（#571）', async () => {
+  it('placesProxy autocomplete: 上流が 200 で返したエラーは、候補なしに見せず 502 にする', async () => {
+    mockUpstream({ error: { code: 403, status: 'PERMISSION_DENIED' } });
+    const res = makeRes();
+    await invokeHandler(
+      placesProxy,
+      makeReq({ query: { action: 'autocomplete', input: 'A' } }),
+      res,
+    );
+    expect(res.statusCode).toBe(502);
+    expect(res.body).toEqual({ error: { code: 403, status: 'PERMISSION_DENIED' } });
+  });
+
+  it('placesProxy details: 座標だけを返す（#571）', async () => {
     mockUpstream({ location: { latitude: 35.6, longitude: 139.7 } });
     const res = makeRes();
     await invokeHandler(
@@ -449,8 +453,6 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
       res,
     );
     expect(res.body).toEqual({
-      status: 'OK',
-      result: { geometry: { location: { lat: 35.6, lng: 139.7 } } },
       location: { lat: 35.6, lng: 139.7 },
     });
   });
@@ -625,8 +627,6 @@ describe('ハンドラ統合（タイムアウト・信頼性ガード / issue #
     expect(httpsRequestMock).toHaveBeenCalledTimes(2);
     expect(res.statusCode).toBeUndefined();
     expect(res.body).toEqual({
-      status: 'OK',
-      result: { geometry: { location: { lat: 35.658, lng: 139.701 } } },
       location: { lat: 35.658, lng: 139.701 },
     });
   });
@@ -694,8 +694,6 @@ describe('ハンドラ統合（タイムアウト・信頼性ガード / issue #
     );
     expect(res.statusCode).toBeUndefined();
     expect(res.body).toEqual({
-      status: 'OK',
-      result: { geometry: { location: { lat: 35.658, lng: 139.701 } } },
       location: { lat: 35.658, lng: 139.701 },
     });
   });

@@ -12,7 +12,6 @@ import { getStorage } from 'firebase-admin/storage';
 import { CLIENT_LOG_MAX_BYTES, parseClientLog } from './client-log';
 import { asRecord, isRecord } from './json';
 import { toPlaceLocation, toPlaceSuggestions } from './places-response';
-import { toLegacyAutocomplete, toLegacyDetails } from './places-transform';
 import { checkRateLimit, RATE_LIMIT, WALK_RATE_LIMIT } from './rate-limiter';
 import {
   logAppCheckDenied,
@@ -550,7 +549,11 @@ export const placesProxy = onRequest(
       );
       if (data === UPSTREAM_FAILED) return;
       const places = toPlaceSuggestions(data);
-      res.json({ ...toLegacyAutocomplete(data), ...(places !== null ? { places } : {}) });
+      if (places === null) {
+        res.status(502).json(data);
+        return;
+      }
+      res.json({ places });
       return;
     }
 
@@ -572,7 +575,7 @@ export const placesProxy = onRequest(
         },
       );
       if (data === UPSTREAM_FAILED) return;
-      res.json({ ...toLegacyDetails(data), location: toPlaceLocation(data) });
+      res.json({ location: toPlaceLocation(data) });
       return;
     }
 
