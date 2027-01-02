@@ -8,7 +8,7 @@
 
 ## 1. 目的と対象範囲
 
-Places / Google Routes への薄いプロキシ（`placesProxy`, `googleWalkProxy`, `googleWalkMatrixProxy`）と時刻表パックを引くエンドポイント（`exactWalkMax`・`rideDepartures`）（いずれも 2nd gen Cloud Functions・`asia-northeast1`）の可用性・レイテンシ・保護機構（App Check・レート制限）の健全性を、構造化ログから機械的に測定・アラートできる状態にする。クライアント（`apps/web`）の経路検索メトリクスとエラーは、受け口 `clientLog` が同じ構造化ログに書く（§3.5・#562）。
+Places / Google Routes への薄いプロキシ（`placesProxy`, `googleWalkProxy`, `googleWalkMatrixProxy`）と時刻表パックを引くエンドポイント（`exactWalkMax`）（いずれも 2nd gen Cloud Functions・`asia-northeast1`）の可用性・レイテンシ・保護機構（App Check・レート制限）の健全性を、構造化ログから機械的に測定・アラートできる状態にする。クライアント（`apps/web`）の経路検索メトリクスとエラーは、受け口 `clientLog` が同じ構造化ログに書く（§3.5・#562）。
 
 対象外: 個々のユーザー体験としての「ルートが妥当か」。ここではインフラ・上流 API の可観測性のみを扱う。
 
@@ -23,7 +23,6 @@ Places / Google Routes への薄いプロキシ（`placesProxy`, `googleWalkProx
 | `search_request` | `callUpstream`（全プロキシと `exactWalkMax` のマトリクス共通） | `endpoint`（例: `placesProxy.autocomplete`, `googleWalkProxy`, `exactWalkMax`）, `upstream`（`places`\|`routes-walk`\|`routes-matrix`）, `status`（`success`\|`failure`）, `latencyMs`, `httpStatus`（任意・タイムアウトは504）, `rateLimited`（上流429のときのみ`true`）, `semanticFailure`（上流が2xxでもボディがエラー形状＝クライアントへ502変換される失敗のときのみ`true`。このとき`status="failure"`・`httpStatus`は上流値のまま、通常200） | success→info, failure→error |
 | `app_check_denied` | `verifyAppCheck` | `endpoint`, `reason`（`missing`\|`invalid`\|`replayed`） | warn |
 | `exact_walk_max` | `exactWalkMax`（成功応答のみ） | `dayMs`（運行日の時刻表を用意するまで。コールドスタートではパックの読み込みを含む）, `matrixMs`（並列2本の遅い方）, `scanMs`（走査と応答の組み立て）, `pickMs`・`ridesMs`・`journeysMs`（`scanMs` のうち、実測する駅の選定・1回乗車の走査・乗換つきの走査。乗換つきは要求されたときだけ走るので、されなければ `journeysMs=0`・#484）, `transfers`（乗換つきの候補を要求されたか。A/B 計測だけが要求する）, `candidates`, `tripsScanned`, `elementsMeasured`, `truncated` | info |
-| `ride_departure` | `rideDepartures`（入力が読めてパックがあった要求のみ・#553） | `outcome`（`ride`＝乗る列車を返した \| `no_board_station`＝乗車駅に当たる停車場所が無い \| `no_alight_station`＝乗車駅から出る列車が降車駅に止まらない \| `no_train`＝時刻以降に乗れる列車が無い \| `beyond_lookahead`＝着が時刻から 120 分を越える）, `line`（路線名）, `boardNamed`・`alightNamed`（駅名が渡されたか）。座標・時刻・駅名の値は出さない | info |
 | `timetable_pack_load` | `exactWalkMax` のパック読み込み（`functions/src/timetable-pack/load.ts`。インスタンスごとに起動時と6時間ごと。読めなかったグループがあれば1分後） | `group`（`challenge`\|`permanent`\|`minitokyo3d`）, `status`（`success`\|`missing`\|`failure`）, `loadMs`（下の工程の和）, `readMs`（Storage の読込。ほかのグループの解凍・解析が終わるまで再開できないので、その待ちを含み得る）, `gunzipMs`・`parseMs`（解凍と JSON の解析。読めたときだけ）, `bytes`・`trips`（success のみ）, `reason`（failure のみ。`read`\|`format`） | success→info, それ以外→warn |
 | `timetable_day_compile` | 同上（運行日ごと。`functions/src/timetable-pack/day.ts`） | `serviceDate`, `trips`, `totalMs`（下の工程の和）, `extractMs`（運行日に掛かる便の選び出しと、グループごとのパックの停車を列の配列へ書く時間）, `compileMs`（駅ごとの発車の索引。`compileColumns`）, `neighborsMs`（乗換の近傍）, `heapUsedMB`（組み立て直後のヒープ） | info |
 | `timetable_day_throttled` | 同上（`functions/src/timetable-pack/load.ts`。今日と明日以外の運行日の組み立てを、インスタンスごとに1分1回へ間引いたとき。要求は 503 になる・#506） | `serviceDate`, `status`（`throttled`） | warn |

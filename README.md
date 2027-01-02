@@ -12,7 +12,7 @@ Flutter 版は #387 で撤去した。`flutter-final` タグと `archive/flutter
 |---|---|---|
 | `apps/web/` | React + Vite の SPA（本番が配信しているもの） | — |
 | `packages/engine/` | 経路エンジン（TypeScript） | — |
-| `functions/` | Cloud Functions。Places・Routes のプロキシ、時刻表パックの定期生成（`refreshTimetablePacks`）、パックを引く `exactWalkMax` / `rideDepartures`、ブラウザのメトリクスとエラーを受ける `clientLog`、レート制限 | [docs/security_hardening.md](docs/security_hardening.md) |
+| `functions/` | Cloud Functions。Places・Routes のプロキシ、時刻表パックの定期生成（`refreshTimetablePacks`）、パックを引く `exactWalkMax`、ブラウザのメトリクスとエラーを受ける `clientLog`、レート制限 | [docs/security_hardening.md](docs/security_hardening.md) |
 
 ```bash
 npm --prefix packages/engine ci
@@ -413,14 +413,9 @@ mini-tokyo-3d は、どれか1つのファイルが取れなかった日と、�
 実行を失敗として記録します（ログの `jsonPayload.event="timetable_pack_refresh"`）。
 
 **GTFS もパックもリポジトリに入れない**（基本ライセンス第8条4(1)・チャレンジ限定データの第三者提供の禁止）。
-ブラウザにも渡さない。パックを読むのは検索のエンドポイントだけで、返すのは検索の結果とフィードごとの
-取得日時だけです。基本ライセンス・チャレンジ限定ライセンスの第8条4(1)は、「元のデータの全部または大部分を
+ブラウザにも渡さない。パックを読むのは検索のエンドポイントだけで、返すのは検索の結果（`exactWalkMax` は徒歩最大の候補を数件）と
+フィードごとの取得日時だけです。基本ライセンス・チャレンジ限定ライセンスの第8条4(1)は、「元のデータの全部または大部分を
 復元可能」な派生データを「第三者が再利用可能な状態で」公衆送信することを禁じています。
-
-- `exactWalkMax`: 徒歩最大の候補（数件）
-- `rideDepartures`: 指定の時刻以降に乗れる列車のうち、着くのがいちばん早い 1 本（#549）。一覧は返さない。
-  時刻をずらして連続して引けば時刻表を集められるので、App Check のトークンを使い捨てにし、レート制限をかける。
-  Web からは呼んでいない（#565）
 
 取得日時は、ガイドラインが求める出典・問い合わせ先と一緒に結果画面の「時刻表データについて」に出します（#461）。
 
