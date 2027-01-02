@@ -1,0 +1,563 @@
+{
+  "generatedBy": "packages/engine/scripts/station-coord-corrections.mjs",
+  "rows": [
+    {
+      "station": "scrape-jreast-chuo-sobu-local:odpt.Station:JR-East.ChuoSobuLocal.HigashiFunabashi",
+      "name": "東船橋",
+      "from": [35.69444, 140.00139],
+      "offsetM": 622
+    },
+    {
+      "station": "scrape-jreast-chuo-sobu-local:odpt.Station:JR-East.ChuoSobuLocal.Inage",
+      "name": "稲毛",
+      "from": [35.63639, 140.10694],
+      "offsetM": 1301
+    },
+    {
+      "station": "scrape-jreast-chuo-sobu-local:odpt.Station:JR-East.ChuoSobuLocal.NishiChiba",
+      "name": "西千葉",
+      "from": [35.6225, 140.11222],
+      "offsetM": 822
+    },
+    {
+      "station": "scrape-jreast-chuo-sobu-local:odpt.Station:JR-East.ChuoSobuLocal.NishiFunabashi",
+      "name": "西船橋",
+      "from": [35.71389, 139.96083],
+      "offsetM": 765
+    },
+    {
+      "station": "scrape-jreast-chuo-sobu-local:odpt.Station:JR-East.ChuoSobuLocal.ShimosaNakayama",
+      "name": "下総中山",
+      "from": [35.72028, 139.94444],
+      "offsetM": 705
+    },
+    {
+      "station": "scrape-jreast-chuo-sobu-local:odpt.Station:JR-East.ChuoSobuLocal.Tsudanuma",
+      "name": "津田沼",
+      "from": [35.68139, 140.02361],
+      "offsetM": 1147
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.Abiko",
+      "name": "我孫子",
+      "from": [35.87297, 140.02401],
+      "offsetM": 1206
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.KitaKashiwa",
+      "name": "北柏",
+      "from": [35.86998, 139.97722],
+      "offsetM": 1135
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.KitaKogane",
+      "name": "北小金",
+      "from": [35.8304, 139.91572],
+      "offsetM": 1374
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.KitaMatsudo",
+      "name": "北松戸",
+      "from": [35.79393, 139.90464],
+      "offsetM": 951
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.Mabashi",
+      "name": "馬橋",
+      "from": [35.80303, 139.90416],
+      "offsetM": 1479
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.MinamiKashiwa",
+      "name": "南柏",
+      "from": [35.84276, 139.92618],
+      "offsetM": 2538
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.ShinMatsudo",
+      "name": "新松戸",
+      "from": [35.81727, 139.90794],
+      "offsetM": 1481
+    },
+    {
+      "station": "scrape-jreast-joban-local:odpt.Station:JR-East.JobanLocal.Tennodai",
+      "name": "天王台",
+      "from": [35.87642, 140.04378],
+      "offsetM": 518
+    },
+    {
+      "station": "scrape-jreast-joban-rapid:odpt.Station:JR-East.JobanRapid.Abiko",
+      "name": "我孫子",
+      "from": [35.8633, 140.02294],
+      "offsetM": 1522
+    },
+    {
+      "station": "scrape-jreast-joban:odpt.Station:JR-East.joban.s1034",
+      "name": "天王台",
+      "from": [35.86406, 140.03883],
+      "offsetM": 945
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.HigashiKanagawa",
+      "name": "東神奈川",
+      "from": [35.47893, 139.6436],
+      "offsetM": 954
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.Hongodai",
+      "name": "本郷台",
+      "from": [35.35959, 139.57534],
+      "offsetM": 2482
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.Isogo",
+      "name": "磯子",
+      "from": [35.40418, 139.63975],
+      "offsetM": 1998
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.Konandai",
+      "name": "港南台",
+      "from": [35.36905, 139.59905],
+      "offsetM": 2179
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.Negishi",
+      "name": "根岸",
+      "from": [35.42131, 139.64987],
+      "offsetM": 1404
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.ShinKoyasu",
+      "name": "新子安",
+      "from": [35.49037, 139.6639],
+      "offsetM": 976
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.Tsurumi",
+      "name": "鶴見",
+      "from": [35.50575, 139.68213],
+      "offsetM": 625
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.Yamate",
+      "name": "山手",
+      "from": [35.43269, 139.64737],
+      "offsetM": 651
+    },
+    {
+      "station": "scrape-jreast-keihin-tohoku:odpt.Station:JR-East.KeihinTohokuNegishi.Yokodai",
+      "name": "洋光台",
+      "from": [35.3785, 139.62067],
+      "offsetM": 2165
+    },
+    {
+      "station": "scrape-jreast-keiyo:odpt.Station:JR-East.Keiyo.FutamataShinmachi",
+      "name": "二俣新町",
+      "from": [35.67248, 139.9374],
+      "offsetM": 2854
+    },
+    {
+      "station": "scrape-jreast-keiyo:odpt.Station:JR-East.Keiyo.IchikawaShiohama",
+      "name": "市川塩浜",
+      "from": [35.66179, 139.92156],
+      "offsetM": 521
+    },
+    {
+      "station": "scrape-jreast-keiyo:odpt.Station:JR-East.Keiyo.InageKaigan",
+      "name": "稲毛海岸",
+      "from": [35.63092, 140.082],
+      "offsetM": 771
+    },
+    {
+      "station": "scrape-jreast-keiyo:odpt.Station:JR-East.Keiyo.KaihinMakuhari",
+      "name": "海浜幕張",
+      "from": [35.64862, 140.03544],
+      "offsetM": 569
+    },
+    {
+      "station": "scrape-jreast-keiyo:odpt.Station:JR-East.Keiyo.MinamiFunabashi",
+      "name": "南船橋",
+      "from": [35.68156, 139.96614],
+      "offsetM": 2664
+    },
+    {
+      "station": "scrape-jreast-keiyo:odpt.Station:JR-East.Keiyo.ShinUrayasu",
+      "name": "新浦安",
+      "from": [35.63674, 139.90704],
+      "offsetM": 1482
+    },
+    {
+      "station": "scrape-jreast-keiyo:odpt.Station:JR-East.Keiyo.Soga",
+      "name": "蘇我",
+      "from": [35.58861, 140.11786],
+      "offsetM": 1360
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.FunabashiHoten",
+      "name": "船橋法典",
+      "from": [35.75028, 139.95222],
+      "offsetM": 2591
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.HigashiMatsudo",
+      "name": "東松戸",
+      "from": [35.78167, 139.92889],
+      "offsetM": 1799
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.IchikawaOno",
+      "name": "市川大野",
+      "from": [35.7625, 139.93972],
+      "offsetM": 1337
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.MinamiNagareyama",
+      "name": "南流山",
+      "from": [35.84361, 139.89056],
+      "offsetM": 1377
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.Misato",
+      "name": "三郷",
+      "from": [35.85222, 139.87361],
+      "offsetM": 1456
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.NishiFunabashi",
+      "name": "西船橋",
+      "from": [35.7275, 139.95806],
+      "offsetM": 2268
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.ShinMatsudo",
+      "name": "新松戸",
+      "from": [35.83028, 139.90694],
+      "offsetM": 1369
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.ShinMisato",
+      "name": "新三郷",
+      "from": [35.86278, 139.86222],
+      "offsetM": 782
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.ShinYahashira",
+      "name": "新八柱",
+      "from": [35.79528, 139.92444],
+      "offsetM": 1304
+    },
+    {
+      "station": "scrape-jreast-musashino:odpt.Station:JR-East.Musashino.YoshikawaMinami",
+      "name": "吉川美南",
+      "from": [35.87361, 139.85139],
+      "offsetM": 836
+    },
+    {
+      "station": "scrape-jreast-nambu:odpt.Station:JR-East.Nambu.Hirama",
+      "name": "平間",
+      "from": [35.55866, 139.66476],
+      "offsetM": 595
+    },
+    {
+      "station": "scrape-jreast-nambu:odpt.Station:JR-East.Nambu.MukaiGawara",
+      "name": "向河原",
+      "from": [35.56554, 139.66018],
+      "offsetM": 1002
+    },
+    {
+      "station": "scrape-jreast-nambu:odpt.Station:JR-East.Nambu.Shitte",
+      "name": "尻手",
+      "from": [35.53787, 139.68298],
+      "offsetM": 797
+    },
+    {
+      "station": "scrape-jreast-nambu:odpt.Station:JR-East.Nambu.Yagawa",
+      "name": "矢川",
+      "from": [35.6883, 139.43561],
+      "offsetM": 529
+    },
+    {
+      "station": "scrape-jreast-nambu:odpt.Station:JR-East.Nambu.Yako",
+      "name": "矢向",
+      "from": [35.54501, 139.67548],
+      "offsetM": 769
+    },
+    {
+      "station": "scrape-jreast-saikyo:odpt.Station:JR-East.SaikyoKawagoe.TodaKoen",
+      "name": "戸田公園",
+      "from": [35.80259, 139.66745],
+      "offsetM": 1135
+    },
+    {
+      "station": "scrape-jreast-shonan-shinjuku:odpt.Station:JR-East.ShonanShinjuku.HigashiTotsuka",
+      "name": "東戸塚",
+      "from": [35.42213, 139.56206],
+      "offsetM": 975
+    },
+    {
+      "station": "scrape-jreast-shonan-shinjuku:odpt.Station:JR-East.ShonanShinjuku.ShinKawasaki",
+      "name": "新川崎",
+      "from": [35.55034, 139.66574],
+      "offsetM": 539
+    },
+    {
+      "station": "scrape-jreast-sotetsu-direct:odpt.Station:JR-East.SotetsuDirect.HazawaYokohamakokudai",
+      "name": "羽沢横浜国大",
+      "from": [35.4593, 139.5831],
+      "offsetM": 2431
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Ageo",
+      "name": "上尾",
+      "from": [35.94978, 139.59661],
+      "offsetM": 2669
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Fukiage",
+      "name": "吹上",
+      "from": [36.08339, 139.49028],
+      "offsetM": 3920
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Kagohara",
+      "name": "籠原",
+      "from": [36.15556, 139.35028],
+      "offsetM": 2758
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.KitaAgeo",
+      "name": "北上尾",
+      "from": [35.96513, 139.58682],
+      "offsetM": 2338
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.KitaKonosu",
+      "name": "北鴻巣",
+      "from": [36.0649, 139.5175],
+      "offsetM": 4313
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Kitamoto",
+      "name": "北本",
+      "from": [36.01193, 139.54967],
+      "offsetM": 2674
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Konosu",
+      "name": "鴻巣",
+      "from": [36.03882, 139.52836],
+      "offsetM": 2812
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Miyahara",
+      "name": "宮原",
+      "from": [35.92952, 139.61467],
+      "offsetM": 1278
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Okabe",
+      "name": "岡部",
+      "from": [36.2, 139.23889],
+      "offsetM": 645
+    },
+    {
+      "station": "scrape-jreast-takasaki:odpt.Station:JR-East.Takasaki.Okegawa",
+      "name": "桶川",
+      "from": [35.98704, 139.57107],
+      "offsetM": 1423
+    },
+    {
+      "station": "scrape-jreast-tokaido:odpt.Station:JR-East.Tokaido.Kamonomiya",
+      "name": "鴨宮",
+      "from": [35.26709, 139.18632],
+      "offsetM": 1115
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.Ishibashi",
+      "name": "石橋",
+      "from": [36.42987, 139.84953],
+      "offsetM": 1670
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.Jichiidai",
+      "name": "自治医大",
+      "from": [36.39227, 139.85894],
+      "offsetM": 526
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.Kuki",
+      "name": "久喜",
+      "from": [36.06301, 139.66734],
+      "offsetM": 944
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.Mamada",
+      "name": "間々田",
+      "from": [36.26447, 139.75985],
+      "offsetM": 737
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.Nogi",
+      "name": "野木",
+      "from": [36.22181, 139.74177],
+      "offsetM": 1105
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.Oyama",
+      "name": "小山",
+      "from": [36.31138, 139.80009],
+      "offsetM": 563
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.ShinShiraoka",
+      "name": "新白岡",
+      "from": [36.00274, 139.67665],
+      "offsetM": 3995
+    },
+    {
+      "station": "scrape-jreast-utsunomiya:odpt.Station:JR-East.Utsunomiya.Suzumenomiya",
+      "name": "雀宮",
+      "from": [36.50135, 139.86151],
+      "offsetM": 1624
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Aihara",
+      "name": "相原",
+      "from": [35.60336, 139.32572],
+      "offsetM": 653
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Fuchinobe",
+      "name": "淵野辺",
+      "from": [35.56578, 139.42883],
+      "offsetM": 3035
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.HachiojiMinamino",
+      "name": "八王子みなみ野",
+      "from": [35.63086, 139.31792],
+      "offsetM": 1210
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Kamoi",
+      "name": "鴨居",
+      "from": [35.51701, 139.58288],
+      "offsetM": 1660
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Katakura",
+      "name": "片倉",
+      "from": [35.63286, 139.33061],
+      "offsetM": 1220
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Kikuna",
+      "name": "菊名",
+      "from": [35.49892, 139.62778],
+      "offsetM": 1211
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Kobuchi",
+      "name": "古淵",
+      "from": [35.55369, 139.43861],
+      "offsetM": 1816
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Kozukue",
+      "name": "小机",
+      "from": [35.51066, 139.60744],
+      "offsetM": 752
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Machida",
+      "name": "町田",
+      "from": [35.54139, 139.45619],
+      "offsetM": 901
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Nagatsuta",
+      "name": "長津田",
+      "from": [35.53139, 139.50128],
+      "offsetM": 557
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Nakayama",
+      "name": "中山",
+      "from": [35.51653, 139.55867],
+      "offsetM": 1792
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Naruse",
+      "name": "成瀬",
+      "from": [35.54647, 139.48006],
+      "offsetM": 1423
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Oguchi",
+      "name": "大口",
+      "from": [35.48783, 139.63244],
+      "offsetM": 1338
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Sagamihara",
+      "name": "相模原",
+      "from": [35.57831, 139.40706],
+      "offsetM": 3331
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Tokaichiba",
+      "name": "十日市場",
+      "from": [35.52406, 139.53019],
+      "offsetM": 1253
+    },
+    {
+      "station": "scrape-jreast-yokohama:odpt.Station:JR-East.Yokohama.Yabe",
+      "name": "矢部",
+      "from": [35.57269, 139.41939],
+      "offsetM": 2973
+    },
+    {
+      "station": "scrape-jreast-yokosuka:odpt.Station:JR-East.Yokosuka.HigashiTotsuka",
+      "name": "東戸塚",
+      "from": [35.42017, 139.56358],
+      "offsetM": 1233
+    },
+    {
+      "station": "scrape-jreast-yokosuka:odpt.Station:JR-East.Yokosuka.HigashiZushi",
+      "name": "東逗子",
+      "from": [35.29078, 139.59736],
+      "offsetM": 954
+    },
+    {
+      "station": "scrape-jreast-yokosuka:odpt.Station:JR-East.Yokosuka.Hodogaya",
+      "name": "保土ケ谷",
+      "from": [35.44346, 139.59639],
+      "offsetM": 532
+    },
+    {
+      "station": "scrape-jreast-yokosuka:odpt.Station:JR-East.Yokosuka.Kinugasa",
+      "name": "衣笠",
+      "from": [35.26833, 139.66722],
+      "offsetM": 1382
+    },
+    {
+      "station": "scrape-jreast-yokosuka:odpt.Station:JR-East.Yokosuka.ShinKawasaki",
+      "name": "新川崎",
+      "from": [35.53972, 139.66833],
+      "offsetM": 1350
+    },
+    {
+      "station": "scrape-jreast-yokosuka:odpt.Station:JR-East.Yokosuka.Taura",
+      "name": "田浦",
+      "from": [35.28289, 139.61858],
+      "offsetM": 2024
+    },
+    {
+      "station": "scrape-jreast-yokosuka:odpt.Station:JR-East.Yokosuka.Yokosuka",
+      "name": "横須賀",
+      "from": [35.27881, 139.65389],
+      "offsetM": 596
+    }
+  ]
+}

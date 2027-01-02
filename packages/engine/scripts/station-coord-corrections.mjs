@@ -3,6 +3,8 @@
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+import { renderStationCoordAudit, renderStationCoordTable } from './station-coord-output.mjs';
+
 const M3D_COMMIT = 'fa7833f18a288aeca171b68892bb7f67e229e4ca';
 const M3D_STATIONS = `https://raw.githubusercontent.com/nagix/mini-tokyo-3d/${M3D_COMMIT}/data/stations.json`;
 const SUGGEST = 'https://api.transit.ls8h.com/api/v1/locations/suggest';
@@ -11,7 +13,8 @@ const MIN_OFFSET_M = 500;
 const MAX_OFFSET_M = 5000;
 const CONCURRENCY = 3;
 
-const outPath = fileURLToPath(new URL('../src/services/station-coord-table.ts', import.meta.url));
+const tablePath = fileURLToPath(new URL('../src/services/station-coord-table.ts', import.meta.url));
+const auditPath = fileURLToPath(new URL('./station-coord-audit.json', import.meta.url));
 
 function haversineM(aLat, aLon, bLat, bLon) {
   const rad = Math.PI / 180;
@@ -144,23 +147,9 @@ await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 const rows = [...corrections.values()].sort((a, b) =>
   a.station < b.station ? -1 : a.station > b.station ? 1 : 0,
 );
-const lines = rows.map(
-  (r) =>
-    `  { station: '${r.station}', name: '${r.name}', from: [${r.from.join(', ')}], to: [${r.to.join(', ')}], offsetM: ${r.offsetM} },`,
-);
-const source = `// 生成物。手で直さず node packages/engine/scripts/station-coord-corrections.mjs で作り直す（#515）。
-//
-// 正しい座標（to）は mini-tokyo-3d の data/stations.json（commit ${M3D_COMMIT}）による。
-// mini-tokyo-3d: The MIT License (MIT), Copyright (c) 2019-2026 Akihiko Kusanagi
-
-import type { StationCoordCorrection } from '../models/station-coord-correction';
-
-export const stationCoordTable: readonly StationCoordCorrection[] = [
-${lines.join('\n')}
-];
-`;
-await writeFile(outPath, source);
-console.error(`${rows.length} corrections written to ${outPath}`);
+await writeFile(tablePath, renderStationCoordTable(rows, M3D_COMMIT));
+await writeFile(auditPath, renderStationCoordAudit(rows));
+console.error(`${rows.length} corrections written to ${tablePath} and ${auditPath}`);
 if (excluded.length > 0) {
   console.error(`excluded as same-name different stations (> ${MAX_OFFSET_M}m):`);
   for (const e of excluded) console.error(`  ${e}`);
