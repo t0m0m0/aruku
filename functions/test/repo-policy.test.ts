@@ -223,7 +223,7 @@ describe('isAllowedMarkdown', () => {
     '.claude/docs/workflow.md',
     '.claude/agents/reviewer.md',
     '.codex/commands/auto-issue.md',
-    '.agents/skills/brandkit/SKILL.md',
+    '.agents/skills/example/SKILL.md',
     'docs/ops/replay-bench.md',
     'docs/ops/new-runbook.md',
     'docs/security_hardening.md',
