@@ -16,7 +16,8 @@ vi.mock('firebase-admin/app-check', () => ({
   getAppCheck: () => ({ verifyToken: verifyTokenMock }),
 }));
 
-import { clientLog, RATE_LIMIT, resetRateLimit } from '../src/index';
+import { clientLog } from '../src/index';
+import { RATE_LIMIT, resetRateLimit } from '../src/rate-limiter';
 import { CLIENT_LOG_MAX_BYTES } from '../src/client-log';
 
 interface CapturedRes {

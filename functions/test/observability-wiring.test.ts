@@ -61,12 +61,7 @@ import {
   checkRateLimitInMemory,
   resetRateLimit,
 } from '../src/rate-limiter';
-import {
-  googleWalkMatrixProxy,
-  googleWalkProxy,
-  placesProxy,
-  resetRateLimit as resetRateLimitFromIndex,
-} from '../src/index';
+import { googleWalkMatrixProxy, googleWalkProxy, placesProxy } from '../src/index';
 import { verifyAppCheck } from '../src/app-check';
 import { withRequestLatency } from '../src/request-latency';
 import { resetUpstreamCache } from '../src/upstream';
@@ -172,7 +167,7 @@ describe('search_request イベント配線（fetchUpstream 経由）', () => {
   const original = process.env.FUNCTIONS_EMULATOR;
 
   beforeEach(() => {
-    resetRateLimitFromIndex();
+    resetRateLimit();
     resetUpstreamCache();
     httpsRequestMock.mockReset();
     logRequestOutcomeMock.mockReset();
@@ -322,7 +317,7 @@ describe('request_latency イベント配線（ハンドラ全体レイテンシ
   const original = process.env.FUNCTIONS_EMULATOR;
 
   beforeEach(() => {
-    resetRateLimitFromIndex();
+    resetRateLimit();
     resetUpstreamCache();
     httpsRequestMock.mockReset();
     verifyTokenMock.mockReset();
@@ -395,7 +390,7 @@ describe('appCheckMs 配線（consume の追加往復コスト・#366）', () =>
   const original = process.env.FUNCTIONS_EMULATOR;
 
   beforeEach(() => {
-    resetRateLimitFromIndex();
+    resetRateLimit();
     resetUpstreamCache();
     httpsRequestMock.mockReset();
     verifyTokenMock.mockReset();

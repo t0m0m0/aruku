@@ -33,7 +33,8 @@ vi.mock('firebase-admin/storage', () => ({
 }));
 
 import { resetExactWalkMaxPacks, toMatrixElement } from '../src/endpoints/exact-walk-max';
-import { exactWalkMax, resetRateLimit } from '../src/index';
+import { exactWalkMax } from '../src/index';
+import { resetRateLimit } from '../src/rate-limiter';
 import { resetUpstreamCache } from '../src/upstream';
 
 const PACK: TimetablePack = {

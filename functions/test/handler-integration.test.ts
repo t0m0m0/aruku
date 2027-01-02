@@ -26,13 +26,8 @@ vi.mock('firebase-admin/app-check', () => ({
   getAppCheck: () => ({ verifyToken: verifyTokenMock }),
 }));
 
-import {
-  checkRateLimit,
-  googleWalkMatrixProxy,
-  googleWalkProxy,
-  placesProxy,
-  resetRateLimit,
-} from '../src/index';
+import { googleWalkMatrixProxy, googleWalkProxy, placesProxy } from '../src/index';
+import { checkRateLimit, resetRateLimit } from '../src/rate-limiter';
 import { isAllowedOrigin } from '../src/cors';
 import { MAX_RESPONSE_BYTES, resetUpstreamCache } from '../src/upstream';
 

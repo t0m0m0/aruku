@@ -1,7 +1,7 @@
 # SLO とアラート定義
 
 - **位置づけ:** Cloud Functions バックエンド（`functions/src/`）の SLI/SLO とログベース指標・アラートポリシーの定義書。
-- **前提コード:** `functions/src/metrics.ts`（構造化ログのログ契約）, `functions/src/index.ts`（各プロキシの呼び出し箇所）
+- **前提コード:** `functions/src/metrics.ts`（構造化ログのログ契約）, `functions/src/endpoints/`（各プロキシの呼び出し箇所）
 - **関連:** [security_hardening.md](../security_hardening.md)（保護機構そのものの設定手順）
 
 ---
