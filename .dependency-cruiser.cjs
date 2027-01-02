@@ -17,12 +17,20 @@ module.exports = {
       to: { path: '^(apps|functions)/' },
     },
     {
+      name: 'engine-production-not-to-bench',
+      comment:
+        'packages/engine/src/bench/ は計測だけが使う。本番のエンジンから import すると本番の JS に混ざる。',
+      severity: 'error',
+      from: { path: '^packages/engine/src/(?!bench/)' },
+      to: { path: '^packages/engine/src/bench/' },
+    },
+    {
       name: 'web-production-not-to-bench',
       comment:
-        'src/bench/ は開発時の計測画面で、本番のルート表にも配信物にも入らない。本番コードから import すると配信物へ混ざる。',
+        'src/bench/ は web・engine とも開発時の計測用で、本番のルート表にも配信物にも入らない。本番コードから import すると配信物へ混ざる。',
       severity: 'error',
       from: { path: '^apps/web/src/(?!bench/)' },
-      to: { path: '^apps/web/src/bench/' },
+      to: { path: '^(apps/web|packages/engine)/src/bench/' },
     },
     {
       name: 'no-circular',
