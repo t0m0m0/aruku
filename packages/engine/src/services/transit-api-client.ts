@@ -123,7 +123,11 @@ export class TransitApiClient {
     start: GeoPoint,
     goal: GeoPoint,
     at: Date,
-    options: { allowBus?: boolean; purpose: Exclude<GuidancePurpose, 'arrival'> },
+    options: {
+      allowBus?: boolean;
+      purpose: Exclude<GuidancePurpose, 'arrival'>;
+      patience?: Duration;
+    },
   ): Promise<JsonMap> {
     return this.fetchGuidance(start, goal, {
       date: formatDate(at),
@@ -131,6 +135,7 @@ export class TransitApiClient {
       type: 'departure',
       allowBus: options.allowBus ?? false,
       purpose: options.purpose,
+      patience: options.patience,
     });
   }
 
@@ -159,6 +164,7 @@ export class TransitApiClient {
       type: string;
       allowBus: boolean;
       purpose: GuidancePurpose;
+      patience?: Duration;
     },
   ): Promise<JsonMap> {
     const uri = buildUri(this.transitBase, '/api/v1/guidance/plan', {
@@ -195,7 +201,7 @@ export class TransitApiClient {
       this.cancellation?.throwIfCanceled();
       this.guidanceCacheHitCount++;
     }
-    return decodeJsonMap(await response);
+    return decodeJsonMap(await within(response, anchor.patience));
   }
 
   private async retryOnceIfTransient(issue: () => Promise<HttpResponse>): Promise<HttpResponse> {
@@ -316,6 +322,19 @@ export class TransitApiClient {
   close(): void {
     this.transit?.close();
     this.proxy?.close();
+  }
+}
+
+async function within(
+  response: Promise<HttpResponse>,
+  patience: Duration | undefined,
+): Promise<HttpResponse> {
+  if (patience === undefined) return response;
+  try {
+    return await withTimeout(response, patience, `no answer within ${patience}ms`);
+  } catch (error) {
+    if (error instanceof TimeoutException) throw new RouteException('TIMEOUT');
+    throw error;
   }
 }
 

@@ -74,6 +74,8 @@ export class SearchScopedRouteService implements RouteService {
 
 export const transitRequestTimeout: Duration = seconds(35);
 
+export const bestEffortBoardingPatience: Duration = seconds(8);
+
 export const proxyRequestTimeout: Duration = seconds(15);
 
 export const searchDeadlineBudget: Duration = seconds(120);

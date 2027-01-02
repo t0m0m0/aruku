@@ -1036,6 +1036,58 @@ describe('キャンセル (#259)', () => {
   });
 });
 
+describe('照会を待つ時間の上限 (#503)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const a = new GeoPoint(35.0, 139.0);
+  const b = new GeoPoint(35.5, 139.5);
+  const at = dateTime(2026, 6, 27, 9, 5);
+
+  const answeringAfter = (wait: number) => {
+    let calls = 0;
+    const client = new TransitApiClient({
+      transitClient: mockClient(async () => {
+        calls++;
+        await delay(wait);
+        return jsonResponse({ ok: true });
+      }),
+      transitBaseUrl: transitBase,
+      proxyBaseUrl: proxyBase,
+    });
+    return { client, calls: () => calls };
+  };
+
+  it('patience を過ぎても返らない照会は TIMEOUT になる', async () => {
+    const { client } = answeringAfter(seconds(30));
+    const outcome = Promise.allSettled([
+      client.fetchGuidanceAt(a, b, at, { purpose: 'boarding', patience: seconds(15) }),
+    ]);
+    await vi.advanceTimersByTimeAsync(seconds(15));
+
+    expect(await outcome).toEqual([{ status: 'rejected', reason: new RouteException('TIMEOUT') }]);
+  });
+
+  it('待つのをやめた照会も、あとから同じ照会をした側は発行し直さずに受け取る', async () => {
+    const { client, calls } = answeringAfter(seconds(30));
+    const impatient = Promise.allSettled([
+      client.fetchGuidanceAt(a, b, at, { purpose: 'boarding', patience: seconds(15) }),
+    ]);
+    await vi.advanceTimersByTimeAsync(seconds(15));
+    await impatient;
+
+    const patient = client.fetchGuidanceAt(a, b, at, { purpose: 'boarding' });
+    await vi.advanceTimersByTimeAsync(seconds(15));
+
+    expect(await patient).toEqual({ ok: true });
+    expect(calls()).toBe(1);
+  });
+});
+
 describe('締切による残予算クランプ (#300)', () => {
   it('上流が残予算より遅ければ残予算で TIMEOUT になる', async () => {
     const c = new TransitApiClient({

@@ -15,7 +15,7 @@ Transit API（`/guidance/plan`）の応答を URL ごとに録画し、同じ応
 | Transit API | 録画の再生。録画に無い照会だけ実 API へ取りに行き（`misses`）、録画に足す |
 | 徒歩プロキシ（`googleWalkProxy`・`googleWalkMatrixProxy`） | **合成応答。** 直線距離×1.25 を分速 80m で歩いた所要を、固定の遅延（単発 600ms・マトリクス 900ms）で返す（`synthetic-walk.ts`）。本物は App Check が要り、ブラウザの外から叩けないため。**徒歩の実測が効く結果（enrich で落ちる候補・徒歩分）は実際と違い得る** |
 | 厳密走査（`exactWalkMax`） | 既定では使わない（404 を返す）。`--exact-packs <dir>` を渡すと、エンジンの厳密走査を有効にし、手元の時刻表パックで `findExactWalkMax` をこのプロセスで回して答える（`exact-replay.ts`・#513）。徒歩は徒歩プロキシと同じ合成の値で、応答は `--exact-delay-ms`（既定 900ms＝マトリクスの合成遅延）のあとで返す。下の「厳密走査の効果を測る」 |
-| 1本の上限 | 録画時は `transitRequestTimeout`（35 秒）で打ち切る。再生時の `--refetch-limit-ms` は**ハーネス側の模擬**で、エンジンの定数は通らない。初回の2波（出発地→目的地・電車のみ）には掛けない |
+| 1本の上限 | 録画時は `transitRequestTimeout`（35 秒）で打ち切る。再生時の `--refetch-limit-ms` は**ハーネス側の模擬**で、エンジンの定数は通らない。縮退の引き直しだけは、再生でもエンジンの `bestEffortBoardingPatience`（8 秒）が効く。初回の2波（出発地→目的地・電車のみ）には掛けない |
 | 出発日 | `--date` で固定する。照会 URL に日付が入るので、録画と同じ日を渡さないと全部外れる。エンジンの「今日」もこの日にする |
 
 ## 手順

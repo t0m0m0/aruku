@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExactWalkAb, type ExactWalkAbMeasurements } from '../../src/bench/exact-walk-ab';
 import type { JsonMap } from '../../src/json';
@@ -26,7 +26,7 @@ import {
   TransitRouteService,
   type TransitRouteServiceInit,
 } from '../../src/services/transit-route-service';
-import { dateTime, seconds } from '../../src/time';
+import { dateTime, minutes, seconds } from '../../src/time';
 import { dartDouble } from '../support/dart-number';
 import { deferred } from '../support/deferred';
 import { delay } from '../support/delay';
@@ -4219,6 +4219,73 @@ describe('plan: 時刻なしハイブリッドの実発車時刻検証（approac
     expect(m.bestEffortEntries, '前提: 縮退へ落ちる').toBeGreaterThan(0);
     expect(m.bestEffortCandidates).toBeGreaterThan(0);
     expect(m.bestEffortMs).toBeGreaterThan(0);
+  });
+
+  describe('遅い上流で縮退したとき (#503)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const redrawsTaking = (wait: number): HttpClient => {
+      const inner = nightMock();
+      return mockClient(async (url) => {
+        const redraw =
+          url.pathname.includes('guidance/plan') &&
+          (url.searchParams.get('from') !== 'geo:35.0,139.0' ||
+            url.searchParams.get('to') !== 'geo:35.0,139.3');
+        if (redraw) await delay(wait);
+        return inner.get(url);
+      });
+    };
+
+    const search = async (redrawMs: number, arrival: TimeValue) => {
+      let metrics: RouteSearchMetrics | null = null;
+      const startedAt = Date.now();
+      const planned = nightService(redrawsTaking(redrawMs), (m) => (metrics = m))
+        .plan({
+          destination: '終着駅',
+          destinationLatLng: goal6,
+          departure: new TimeValue({ h: 2, m: 0 }),
+          arrival,
+          origin: origin6,
+          originName: '出発',
+        })
+        .then((plan) => ({ plan, tookMs: Date.now() - startedAt }));
+      await vi.advanceTimersByTimeAsync(minutes(5));
+      return { ...(await planned), metrics: metrics! };
+    };
+
+    const overBudget = new TimeValue({ h: 3, m: 50 });
+    const withinBudget = new TimeValue({ h: 7, m: 0 });
+
+    it('縮退の引き直しは1本 8 秒までしか待たない', async () => {
+      const { metrics, tookMs, plan } = await search(seconds(34), overBudget);
+
+      expect(metrics.bestEffortEntries, '前提: 縮退へ落ちる').toBeGreaterThan(0);
+      expect(metrics.guidanceBoarding, '前提: 引き直しがある').toBeGreaterThan(0);
+      expect(tookMs).toBeLessThan(seconds(9));
+      expect(plan.segments.length).toBeGreaterThan(0);
+    });
+
+    it('8 秒以内に返る引き直しは待ち、縮退の経路を変えない', async () => {
+      const fast = await search(0, overBudget);
+      const slow = await search(seconds(7), overBudget);
+
+      expect(slow.tookMs).toBeGreaterThanOrEqual(seconds(7));
+      expect(slow.plan).toEqual(fast.plan);
+    });
+
+    it('予算内の候補の実測は 8 秒を超えても待ち、経路が変わらない', async () => {
+      const fast = await search(0, withinBudget);
+      const slow = await search(seconds(34), withinBudget);
+
+      expect(slow.metrics.bestEffortEntries, '前提: 縮退しない').toBe(0);
+      expect(slow.tookMs, '前提: 引き直しを待っている').toBeGreaterThanOrEqual(seconds(34));
+      expect(slow.plan).toEqual(fast.plan);
+    });
   });
 
   it('A/B 計測 (#462): A が縮退へ落ちても、B は A の実時刻解決を引き直さない', async () => {
