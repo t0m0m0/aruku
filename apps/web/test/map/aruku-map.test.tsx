@@ -34,7 +34,9 @@ vi.mock('@vis.gl/react-google-maps', () => ({
   useMap: () => currentMap,
 }));
 
-const { ArukuMap, useFitBounds } = await import('../../src/map/aruku-map');
+const { ArukuMap } = await import('../../src/map/aruku-map');
+const { useFitBounds } = await import('../../src/map/google-map');
+const { googleMapPart } = await import('../../src/map/google-map-part');
 
 function route(polyline: GeoPoint[] = [new GeoPoint(35.6, 139.7), new GeoPoint(35.65, 139.75)]) {
   return new RoutePlan({
@@ -56,7 +58,8 @@ function route(polyline: GeoPoint[] = [new GeoPoint(35.6, 139.7), new GeoPoint(3
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await googleMapPart.load();
   mapProps.mockClear();
   currentMap = null;
   currentStatus = 'LOADED';
@@ -105,6 +108,30 @@ describe('ArukuMap', () => {
     render(<ArukuMap apiKey="maps-key" />);
 
     expect(mapProps.mock.calls[0][0].disableDefaultUI).toBe(true);
+  });
+});
+
+describe('地図の部品が届くまで（#568）', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(['loading', 'failed'] as const)('%s の間は作り物の地図を出す', (status) => {
+    vi.spyOn(googleMapPart, 'state').mockReturnValue({ status });
+    vi.spyOn(googleMapPart, 'load').mockReturnValue(new Promise(() => {}));
+
+    const { container } = render(<ArukuMap apiKey="maps-key" />);
+
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(screen.queryByTestId('google-map')).toBeNull();
+  });
+
+  it('キーが無ければ地図の部品を取りに行かない', () => {
+    const load = vi.spyOn(googleMapPart, 'load');
+
+    render(<ArukuMap apiKey="" />);
+
+    expect(load).not.toHaveBeenCalled();
   });
 });
 

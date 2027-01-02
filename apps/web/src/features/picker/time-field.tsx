@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Matcher } from 'react-day-picker';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
 
@@ -13,10 +14,11 @@ import { pickerDateLabel } from '../../i18n/format';
 import { ja } from '../../i18n/ja';
 import { useIsDesktop } from '../../layout/use-is-desktop';
 import { CalendarIcon, ChevronIcon, ClockIcon } from '../../shared/icons';
-import { Calendar } from '../../shared/ui/calendar';
+import { useDeferredPart } from '../../shared/deferred-part';
 import { Popover, PopoverContent, PopoverTrigger } from '../../shared/ui/popover';
 import { cn } from '../../shared/utils';
 import type { AppStore, Now } from '../../state/store';
+import { calendarPart } from './calendar-part';
 import {
   clampDepartureMinutes,
   firstSelectableOffset,
@@ -256,9 +258,7 @@ export function TimeField({ store, mode, label, now = () => new Date() }: TimeFi
                 className="w-auto p-0"
                 onBlur={(e) => onBlur(e.relatedTarget)}
               >
-                <Calendar
-                  mode="single"
-                  required
+                <DeferredCalendar
                   selected={selectedDate}
                   onSelect={onPickDay}
                   defaultMonth={selectedDate}
@@ -303,6 +303,29 @@ export function TimeField({ store, mode, label, now = () => new Date() }: TimeFi
       </div>
     </div>
   );
+}
+
+interface DeferredCalendarProps {
+  selected: Date;
+  onSelect: (picked: Date) => void;
+  defaultMonth: Date;
+  today: Date;
+  startMonth: Date;
+  endMonth: Date;
+  disabled: Matcher[];
+}
+
+function DeferredCalendar(props: DeferredCalendarProps) {
+  const part = useDeferredPart(calendarPart);
+  if (part.status !== 'ready') {
+    return (
+      <p role="status" className="w-64 p-4 text-[13px] leading-5 text-ink-2">
+        {part.status === 'failed' ? ja.calendarUnavailable : ja.calendarLoading}
+      </p>
+    );
+  }
+  const Calendar = part.value;
+  return <Calendar mode="single" required {...props} />;
 }
 
 const row = 'mt-2 flex items-center gap-1.5';

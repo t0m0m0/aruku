@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StoreApi } from 'zustand/vanilla';
 
 import { PickerMode, TimeValue, kMaxDateOffsetDays } from '@aruku/engine/models/time-value';
 import { absoluteMinutes, budgetMinutes } from '@aruku/engine/services/route-plan-builder';
 
+import { calendarPart } from '../../../src/features/picker/calendar-part';
 import { TimeField } from '../../../src/features/picker/time-field';
 import { stubViewport } from '../../layout/viewport';
 import { ja } from '../../../src/i18n/ja';
@@ -51,6 +52,10 @@ function setupBoth(initial: Partial<RouteCore>, clock: () => Date) {
 }
 
 const at = (h: number, m: number, dateOffset = 0) => new TimeValue({ h, m, dateOffset });
+
+beforeAll(async () => {
+  await calendarPart.load();
+});
 
 afterEach(cleanup);
 
@@ -569,6 +574,34 @@ describe('デスクトップ幅のカレンダー', () => {
     expect(store.getState().departure.format()).toBe('13:00');
     expect(screen.queryByRole('grid')).toBeNull();
     expect(time.value).toBe('13:00');
+  });
+
+  it('カレンダーの部品が取れなければ、前後の日へ動かすボタンを案内する（#568）', () => {
+    vi.spyOn(calendarPart, 'state').mockReturnValue({ status: 'failed' });
+    vi.spyOn(calendarPart, 'load').mockReturnValue(new Promise(() => {}));
+    stubViewport(true);
+    setupTime({ departure: at(13, 0), arrival: at(14, 0) });
+
+    fireEvent.click(dateTrigger('出発'));
+    expect(screen.getByRole('dialog', { name: '出発の日付' }).textContent).toBe(
+      ja.calendarUnavailable,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: ja.timeFieldNextDay('出発') }));
+    expect(store.getState().departure.dateOffset).toBe(1);
+    vi.restoreAllMocks();
+  });
+
+  it('カレンダーの部品を待つ間は、読み込み中と伝える（#568）', () => {
+    vi.spyOn(calendarPart, 'state').mockReturnValue({ status: 'loading' });
+    vi.spyOn(calendarPart, 'load').mockReturnValue(new Promise(() => {}));
+    stubViewport(true);
+    setupTime({ departure: at(13, 0), arrival: at(14, 0) });
+
+    fireEvent.click(dateTrigger('出発'));
+
+    expect(screen.getByRole('status').textContent).toBe(ja.calendarLoading);
+    vi.restoreAllMocks();
   });
 
   it('選べる範囲の外の日は押せない', () => {

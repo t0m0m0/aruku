@@ -103,6 +103,26 @@ describe('本番バンドル', () => {
   });
 });
 
+describe('最初に読み込む JS（#568）', () => {
+  const initialJs = (): string => {
+    const html = readFileSync(join(outDir, 'index.html'), 'utf8');
+    const paths = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+    return paths.map((path) => readFileSync(join(outDir, path), 'utf8')).join('\n');
+  };
+
+  it.each([
+    ['日付のカレンダー', 'rdp-'],
+    ['Google マップの部品', 'maps.googleapis.com'],
+  ])('%s を含まない', (_, mark) => {
+    expect(bundle.includes(mark), '前提: 配信物のどこかにはある').toBe(true);
+    expect(initialJs().includes(mark)).toBe(false);
+  });
+
+  it('経路エンジンを含む（取り損ねて検索できなくなる状態を作らない）', () => {
+    expect(initialJs().includes('guidanceBoarding')).toBe(true);
+  });
+});
+
 describe('配信物の静的ファイル', () => {
   const distFiles = (): string[] => {
     const walk = (dir: string, prefix: string): string[] =>
