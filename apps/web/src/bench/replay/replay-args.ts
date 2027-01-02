@@ -1,7 +1,7 @@
 import { dateTime } from '@aruku/engine/time';
 
 import { benchBudgetRatios, benchSlots, type BenchSlot } from '../bench-cases';
-import { syntheticMatrixDelayMs, syntheticRouteDelayMs } from './synthetic-walk';
+import { syntheticMatrixDelayMs } from './synthetic-walk';
 
 export interface ReplayArgs {
   readonly mode: 'record' | 'replay';
@@ -16,9 +16,6 @@ export interface ReplayArgs {
   readonly label: string;
   readonly exactPacks: string | null;
   readonly exactDelayMs: number;
-  readonly ridePacks: string | null;
-  readonly rideDelayMs: number;
-  readonly rideVerify: boolean;
   readonly arrivalWave: boolean;
 }
 
@@ -35,9 +32,6 @@ const flags = [
   'label',
   'exact-packs',
   'exact-delay-ms',
-  'ride-packs',
-  'ride-delay-ms',
-  'ride-verify',
   'no-arrival-wave',
 ] as const;
 type Flag = (typeof flags)[number];
@@ -50,7 +44,7 @@ export const replayUsage =
   'usage: --store <rec.json> --out <out.jsonl> --date YYYY-MM-DD ' +
   '[--mode record|replay] [--slots 12:00,22:00] [--ratios 1.2,1.5,2] [--pairs <regex>] ' +
   '[--refetch-limit-ms <ms>] [--url-log <path>] [--label <name>] ' +
-  '[--exact-packs <dir>] [--exact-delay-ms <ms>] [--ride-packs <dir>] [--ride-delay-ms <ms>] [--ride-verify 1] [--no-arrival-wave 1]';
+  '[--exact-packs <dir>] [--exact-delay-ms <ms>] [--no-arrival-wave 1]';
 
 export function parseReplayArgs(argv: readonly string[]): ReplayArgs {
   const raw = new Map<Flag, string>();
@@ -76,17 +70,9 @@ export function parseReplayArgs(argv: readonly string[]): ReplayArgs {
   const ratios = raw.get('ratios');
   const pairs = raw.get('pairs');
   const exactDelayMs = raw.get('exact-delay-ms');
-  const rideDelayMs = raw.get('ride-delay-ms');
-  const rideVerify = raw.get('ride-verify');
   const noArrivalWave = raw.get('no-arrival-wave');
   if (noArrivalWave !== undefined && noArrivalWave !== '1') {
     throw new Error(`bad --no-arrival-wave: ${noArrivalWave}`);
-  }
-  if (rideVerify !== undefined && rideVerify !== '1') {
-    throw new Error(`bad --ride-verify: ${rideVerify}`);
-  }
-  if (rideVerify !== undefined && raw.get('ride-packs') === undefined) {
-    throw new Error('--ride-verify needs --ride-packs');
   }
   return {
     mode,
@@ -101,12 +87,8 @@ export function parseReplayArgs(argv: readonly string[]): ReplayArgs {
     label: raw.get('label') ?? 'replay',
     exactPacks: raw.get('exact-packs') ?? null,
     exactDelayMs:
-      exactDelayMs === undefined ? syntheticMatrixDelayMs : parseDelay(exactDelayMs, 'exact'),
-    ridePacks: raw.get('ride-packs') ?? null,
-    rideVerify: rideVerify === '1',
+      exactDelayMs === undefined ? syntheticMatrixDelayMs : parseExactDelay(exactDelayMs),
     arrivalWave: noArrivalWave !== '1',
-    rideDelayMs:
-      rideDelayMs === undefined ? syntheticRouteDelayMs : parseDelay(rideDelayMs, 'ride'),
   };
 }
 
@@ -141,7 +123,7 @@ function parseLimit(s: string): number {
   return n;
 }
 
-function parseDelay(s: string, flag: 'exact' | 'ride'): number {
-  if (!/^\d+$/.test(s)) throw new Error(`bad --${flag}-delay-ms: ${s}`);
+function parseExactDelay(s: string): number {
+  if (!/^\d+$/.test(s)) throw new Error(`bad --exact-delay-ms: ${s}`);
   return Number(s);
 }

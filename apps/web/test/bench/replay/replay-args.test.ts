@@ -38,35 +38,6 @@ describe('parseReplayArgs', () => {
     expect(args.exactDelayMs).toBe(1500);
   });
 
-  it('既定では乗車時刻の確定に時刻表パックを使わず、使うときはパックの置き場所と遅延を受け取る（#549）', () => {
-    const base = parseReplayArgs(required);
-    expect(base.ridePacks).toBeNull();
-    expect(base.rideDelayMs).toBe(600);
-
-    const args = parseReplayArgs([...required, '--ride-packs', '.odpt', '--ride-delay-ms', '300']);
-    expect(args.ridePacks).toBe('.odpt');
-    expect(args.rideDelayMs).toBe(300);
-    expect(() => parseReplayArgs([...required, '--ride-delay-ms', 'x'])).toThrow(
-      'bad --ride-delay-ms: x',
-    );
-  });
-
-  it('--ride-verify 1 で、パックの答えを Transit と突き合わせる（#553）', () => {
-    expect(parseReplayArgs(required).rideVerify).toBe(false);
-    expect(
-      parseReplayArgs([...required, '--ride-packs', '.odpt', '--ride-verify', '1']).rideVerify,
-    ).toBe(true);
-    expect(() => parseReplayArgs([...required, '--ride-verify', 'yes'])).toThrow(
-      'bad --ride-verify: yes',
-    );
-  });
-
-  it('--ride-verify はパックを渡したときだけ受ける（#553）', () => {
-    expect(() => parseReplayArgs([...required, '--ride-verify', '1'])).toThrow(
-      '--ride-verify needs --ride-packs',
-    );
-  });
-
   it('--no-arrival-wave 1 で到着時刻照会を出さない（既定は出す・#557）', () => {
     expect(parseReplayArgs(required).arrivalWave).toBe(true);
     expect(parseReplayArgs([...required, '--no-arrival-wave', '1']).arrivalWave).toBe(false);

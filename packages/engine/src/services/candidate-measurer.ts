@@ -1,7 +1,7 @@
 import { dartRound } from '../dart-number';
 import { intOr, isRecord, type JsonMap } from '../json';
 import { GeoPoint } from '../models/geo-point';
-import { RouteSegment, SegmentType, type TimetableSource } from '../models/route-plan';
+import { RouteSegment, SegmentType } from '../models/route-plan';
 import { decodePolyline } from '../polyline';
 import { firstAcceptedInOrder } from '../promises';
 import { startedStopwatch } from '../stopwatch';
@@ -17,10 +17,8 @@ import {
   kcalPerKm,
 } from './route-plan-builder';
 import { RouteException } from './route-service';
-import { parsePackRide, type PackRide } from './pack-departures';
 import type { LastResortBus, SearchSession, WalkLegCache } from './search-session';
 import type { TransitApiClient } from './transit-api-client';
-import { keepNewestSources } from './timetable-sources';
 import { parseGuidancePlan, type TransitOption } from './transit-plan-parser';
 
 export interface Selection {
@@ -46,29 +44,11 @@ interface TransitEndpoints {
   arr: Date | null;
 }
 
-export type PackRideListener = (seg: RouteSegment, boardAt: Date, ride: PackRide) => void;
-
-export interface CandidateMeasurerOptions {
-  rideDepartures?: boolean;
-  onPackRide?: PackRideListener;
-}
-
 export class CandidateMeasurer {
   constructor(
     private readonly api: TransitApiClient,
     private readonly diag: RouteDiagnostics,
-    options: CandidateMeasurerOptions = {},
-  ) {
-    this.rideDepartures = options.rideDepartures ?? false;
-    this.onPackRide = options.onPackRide ?? null;
-  }
-
-  private readonly onPackRide: PackRideListener | null;
-
-  private readonly rideDepartures: boolean;
-  private packUnavailable = false;
-  private packBoardingLegCount = 0;
-  private readonly packSources = new Map<string, TimetableSource>();
+  ) {}
 
   async selectAndEnrich(
     candidates: RouteCandidate[],
@@ -429,19 +409,6 @@ export class CandidateMeasurer {
       if (seg.polyline.length < 2) continue;
       const cumBefore = arrivalMinutes(segs.slice(0, i), departureAt);
       const boardAt = plusMinutes(departureAt, cumBefore);
-      const picked = await this.packRide(seg, boardAt);
-      if (picked !== null) {
-        this.onPackRide?.(seg, boardAt, picked);
-        segs[i] = seg.copyWith({
-          fromName: seg.fromName.length === 0 ? picked.from : undefined,
-          toName: seg.toName.length === 0 ? picked.to : undefined,
-          depTime: picked.dep,
-          arrTime: picked.arr,
-          minutes: Math.trunc((picked.arr.getTime() - picked.dep.getTime()) / 60000),
-        });
-        changed = true;
-        continue;
-      }
       onRedraw?.();
       const ep = await this.fetchTransitEndpoints(
         seg.polyline[0],
@@ -466,42 +433,6 @@ export class CandidateMeasurer {
     }
     if (!changed) return cand;
     return new RouteCandidate({ from: cand.from, to: cand.to, segments: segs });
-  }
-
-  get packBoardingLegs(): number {
-    return this.packBoardingLegCount;
-  }
-
-  get packTimetableSources(): TimetableSource[] {
-    return [...this.packSources.values()];
-  }
-
-  private async packRide(seg: RouteSegment, boardAt: Date): Promise<PackRide | null> {
-    if (!this.rideDepartures || this.packUnavailable) return null;
-    if (seg.type !== SegmentType.train || seg.line === null || seg.line.trim() === '') return null;
-    let answer;
-    try {
-      const body = await this.api.fetchRideDeparture(
-        boardAt,
-        seg.polyline[0],
-        seg.polyline[seg.polyline.length - 1],
-        { boardName: seg.fromName, alightName: seg.toName, line: seg.line },
-      );
-      answer = parsePackRide(body);
-    } catch (error) {
-      if (error instanceof SearchCanceledException) throw error;
-      answer = null;
-    }
-    if (answer === null) {
-      this.packUnavailable = true;
-      this.diag.log(() => 'rideDepartures: 失敗 → この検索の残りは Transit で乗車時刻を確定');
-      return null;
-    }
-    const { ride } = answer;
-    if (ride === null || ride.dep.getTime() < boardAt.getTime()) return null;
-    keepNewestSources(this.packSources, answer.sources);
-    this.packBoardingLegCount++;
-    return ride;
   }
 
   async fetchTransitEndpoints(
@@ -630,7 +561,7 @@ export function comparableFrom(options: TransitOption[], at: Date): TransitOptio
   return options.length === 0 ? options : [options[0]];
 }
 
-export function earliestArrival(options: TransitOption[], at: Date): TransitOption | null {
+function earliestArrival(options: TransitOption[], at: Date): TransitOption | null {
   let best: TransitOption | null = null;
   let bestArr = 0;
   for (const o of comparableFrom(options, at)) {

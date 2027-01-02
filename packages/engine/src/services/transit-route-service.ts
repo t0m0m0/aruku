@@ -23,7 +23,6 @@ import {
   comparableFrom,
   isComparableOption,
   maxMeasureShortlist,
-  type PackRideListener,
   type Selection,
 } from './candidate-measurer';
 import { SearchCanceledException, type CancellationToken } from './cancellation';
@@ -61,7 +60,6 @@ import { RouteException, RoutePhase, type PlanArgs, type SearchEngine } from './
 import { SearchDeadline } from './search-deadline';
 import { LastResortBus, SearchSession, WalkLegCache } from './search-session';
 import type { ExactTake, SearchVariant, VariantOutcome } from './search-variant';
-import { mergeTimetableSources } from './timetable-sources';
 import { parseGuidancePlan, type TransitOption } from './transit-plan-parser';
 import { TransitApiClient, type TransitApiClientInit } from './transit-api-client';
 
@@ -99,10 +97,6 @@ export interface TransitRouteServiceInit {
   exactWalkMax?: boolean;
 
   exactWalkMaxGrace?: Duration | null;
-
-  rideDepartures?: boolean;
-
-  onPackRide?: PackRideListener;
 
   variant?: SearchVariant;
 }
@@ -152,10 +146,7 @@ export class TransitRouteService implements SearchEngine {
     this.deadline = init.deadline ?? SearchDeadline.none();
     this.clock = init.clock ?? ((): Date => new Date());
     this.onMetrics = init.onMetrics ?? null;
-    this.measurer = new CandidateMeasurer(this.api, this.diag, {
-      rideDepartures: init.rideDepartures ?? false,
-      onPackRide: init.onPackRide,
-    });
+    this.measurer = new CandidateMeasurer(this.api, this.diag);
   }
 
   private readonly api: TransitApiClient;
@@ -264,8 +255,6 @@ export class TransitRouteService implements SearchEngine {
     metrics.matrixCalls = this.api.matrixCalls;
     metrics.matrixElements = this.api.matrixElements;
     metrics.exactCalls = this.api.exactCalls;
-    metrics.rideDepartureCalls = this.api.rideDepartureCalls;
-    metrics.packBoardingLegs = this.measurer.packBoardingLegs;
     if (exactWave !== null) metrics.exactMs = exactSw.elapsedMilliseconds;
     this.diag.logMetrics(metrics);
     this.onMetrics?.(metrics);
@@ -533,7 +522,7 @@ export class TransitRouteService implements SearchEngine {
       fromName: ctx.fromName,
       toName: ctx.toName,
       standardTransit: ctx.standardTransit,
-      timetableSources: mergeTimetableSources(sources, this.measurer.packTimetableSources),
+      timetableSources: sources,
     });
   }
 

@@ -71,19 +71,6 @@ success_rate(upstream) = count(status="success")
 
 参考: `decision="blocked"` の件数も同じログから取得できる（正当なレート制限動作。急増は乱用 or クライアント側リトライ暴走の兆候として監視対象にはするが、SLO 対象ではない）。
 
-### 3.4.1 乗車時刻の確定でパックが当たる割合（#553）
-
-`rideDepartures` が乗る列車を返した割合。外れた区間は、エンジンが Transit で確定し直す
-（照会が 1 本増える）。外れる理由と路線で、路線名の照合や駅の当て方の直す先が分かる。
-
-```bash
-gcloud logging read 'jsonPayload.event="ride_departure"' --project aruku-app --freshness=1d \
-  --format='value(jsonPayload.outcome,jsonPayload.line)' --limit 5000 | sort | uniq -c | sort -rn
-```
-
-パックで決めた列車が Transit と同じかどうかは、ここでは分からない。それは再生ベンチの
-`--ride-verify` で見る（`docs/ops/replay-bench.md`）。
-
 ### 3.5 クライアントのエラーと検索メトリクス（#562）
 
 ブラウザは `clientLog` へ、経路検索を1回終えるごとに `route_metrics` を、未捕捉の例外・処理されなかった
