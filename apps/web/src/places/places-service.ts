@@ -54,24 +54,19 @@ export class GooglePlacesService implements PlacesService {
     });
 
     const body = await this.getJson(url, signal);
-    const status = body['status'];
-    if (status === 'ZERO_RESULTS') return [];
-    if (status !== 'OK') throw new PlacesException(String(status));
-
-    const predictions = body['predictions'];
-    if (!Array.isArray(predictions)) return [];
-    return predictions.map(toPrediction);
+    const suggestions = body['places'];
+    if (!Array.isArray(suggestions)) throw new PlacesException('UNREADABLE');
+    return suggestions.map(toPrediction);
   }
 
   async fetchLatLng(placeId: string): Promise<GeoPoint | null> {
     const url = this.endpoint({ action: 'details', place_id: placeId });
 
     const body = await this.getJson(url);
-    if (body['status'] !== 'OK') return null;
-
-    const location = readLocation(body['result']);
-    if (location === null) return null;
-    return new GeoPoint(location.lat, location.lng);
+    const location = body['location'];
+    if (!isRecord(location)) return null;
+    const { lat, lng } = location;
+    return typeof lat === 'number' && typeof lng === 'number' ? new GeoPoint(lat, lng) : null;
   }
 
   close(): void {
@@ -106,35 +101,11 @@ export class GooglePlacesService implements PlacesService {
 }
 
 function toPrediction(raw: unknown): PlacePrediction {
-  const map = isRecord(raw) ? raw : {};
-  const description = typeof map['description'] === 'string' ? map['description'] : '';
-
-  const terms = map['terms'];
-  const firstTerm: unknown = Array.isArray(terms) ? terms[0] : undefined;
-  const termValue = isRecord(firstTerm) ? firstTerm['value'] : undefined;
-  const name = typeof termValue === 'string' ? termValue : description;
-
-  const distance = map['distance_meters'];
-
+  const { placeId, name, address, distanceMeters } = isRecord(raw) ? raw : {};
   return {
-    placeId: typeof map['place_id'] === 'string' ? map['place_id'] : '',
-    name,
-    address: addressFrom(description),
-    distanceMeters: typeof distance === 'number' ? Math.trunc(distance) : null,
+    placeId: typeof placeId === 'string' ? placeId : '',
+    name: typeof name === 'string' ? name : '',
+    address: typeof address === 'string' ? address : '',
+    distanceMeters: typeof distanceMeters === 'number' ? Math.trunc(distanceMeters) : null,
   };
-}
-
-function addressFrom(description: string): string {
-  const comma = description.indexOf(',');
-  return comma >= 0 ? description.slice(comma + 1).trimStart() : description;
-}
-
-function readLocation(result: unknown): { lat: number; lng: number } | null {
-  if (!isRecord(result)) return null;
-  const geometry = result['geometry'];
-  if (!isRecord(geometry)) return null;
-  const location = geometry['location'];
-  if (!isRecord(location)) return null;
-  const { lat, lng } = location;
-  return typeof lat === 'number' && typeof lng === 'number' ? { lat, lng } : null;
 }
