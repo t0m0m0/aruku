@@ -35,7 +35,7 @@ function setup(initial: Partial<RouteCore> = {}, options: { plan?: RouteService[
       ...initial,
     },
     () => noon,
-    { request: async () => locationDenied },
+    { permission: async () => 'granted', request: async () => locationDenied },
     routeService,
   );
   store.getState().attachNavigator(navigate);
@@ -126,7 +126,7 @@ describe('中断', () => {
         routePhase: RoutePhase.routing,
       },
       () => noon,
-      { request: async () => locationDenied },
+      { permission: async () => 'granted', request: async () => locationDenied },
       routeService,
     );
     store.getState().attachNavigator(navigate);

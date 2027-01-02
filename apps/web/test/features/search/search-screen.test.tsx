@@ -63,6 +63,7 @@ function setup(options: Options = {}) {
   const navigate = vi.fn();
   const located = options.located ?? false;
   store = createAppStore({}, () => new Date(2026, 8, 13, 12, 0, 0), {
+    permission: async () => 'granted',
     request: async () => (located ? locationAvailable(here) : locationDenied),
   });
   store.getState().attachNavigator(navigate);
@@ -397,7 +398,10 @@ describe('直接開かれたときの測位', () => {
   it('まだ取っていなければ取りに行く', async () => {
     const request = vi.fn(async () => locationAvailable(here));
     const navigate = vi.fn();
-    store = createAppStore({}, () => new Date(2026, 8, 13, 12, 0, 0), { request });
+    store = createAppStore({}, () => new Date(2026, 8, 13, 12, 0, 0), {
+      permission: async () => 'granted',
+      request,
+    });
     store.getState().attachNavigator(navigate);
     const kv = memoryStore();
     recents = {

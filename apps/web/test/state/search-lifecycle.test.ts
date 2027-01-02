@@ -46,7 +46,7 @@ function harness(
   const store = createAppStore(
     options.initial ?? {},
     now,
-    { request: async () => locationDenied },
+    { permission: async () => 'granted', request: async () => locationDenied },
     routeService,
   );
   store.setState({
@@ -393,6 +393,7 @@ describe('中断', () => {
 describe('RouteService が未配線', () => {
   it('エラー画面へ落とさず、その場で倒れる', async () => {
     const store = createAppStore({ ...withDestination }, () => noon, {
+      permission: async () => 'granted',
       request: async () => locationDenied,
     });
     const navigate = vi.fn();

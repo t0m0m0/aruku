@@ -12,6 +12,7 @@ export const ja = {
   homeArrivalLabel: '到着',
   homeDestinationLabel: '目的地',
   homeDestinationPlaceholder: 'どこへ歩く?',
+  homeOriginPlaceholder: 'どこから歩く?',
   homeTimeSectionLabel: '時間',
   homeWalkablePrefix: '最大 ',
   homeWalkableSuffix: ' 歩ける',
@@ -44,6 +45,26 @@ export const ja = {
 
   homeSearchRouteNotReady: '経路検索は準備中',
   homeChooseDestination: '目的地を選ぶ',
+  homeChooseOrigin: '出発地を選ぶ',
+
+  locationConsentTitle: '現在地を出発地に使いますか？',
+  locationConsentDetails: [
+    {
+      term: '使い道',
+      detail: '出発地の設定、経路の計算、近い地点を優先した検索に使います。',
+    },
+    {
+      term: '送信先',
+      detail: 'Google（地点の検索・徒歩の経路）と、個人が運営する Transit API（電車の経路）です。',
+    },
+    {
+      term: '保存',
+      detail: 'データベースには保存しません。通信の記録には座標が残り、30日後に削除します。',
+    },
+  ],
+  locationConsentChooseOrigin: '出発地を自分で選ぶ',
+  locationDeniedNotice:
+    '位置情報が許可されていません。出発地を検索して選んでください。現在地を使うには、ブラウザのサイト設定で許可してから、ページを読み込み直してください。',
 
   commonBack: '戻る',
 

@@ -111,3 +111,48 @@ describe('browserLocationService', () => {
     expect(getCurrentPosition.mock.calls[0]?.[2]?.timeout).toBe(10_000);
   });
 });
+
+describe('許可の状態の確認', () => {
+  function permissions(query: () => Promise<{ state: PermissionState }>): Permissions {
+    return { query: query as unknown as Permissions['query'] };
+  }
+
+  const untouched = () => {
+    const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>();
+    const service = { getCurrentPosition, watchPosition: () => 0, clearWatch: () => {} };
+    return { service, getCurrentPosition };
+  };
+
+  it.each(['granted', 'denied', 'prompt'] as const)(
+    'ブラウザが %s と答えたら、測位せずにそのまま返す',
+    async (state) => {
+      const { service, getCurrentPosition } = untouched();
+
+      const answered = await browserLocationService(
+        service,
+        undefined,
+        permissions(async () => ({ state })),
+      ).permission();
+
+      expect(answered).toBe(state);
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+    },
+  );
+
+  it('Permissions API が無ければ、まだ求めていないものとして扱う', async () => {
+    const { service } = untouched();
+
+    expect(await browserLocationService(service, undefined, undefined).permission()).toBe('prompt');
+  });
+
+  it('geolocation を照会できないブラウザでは、まだ求めていないものとして扱う', async () => {
+    const { service } = untouched();
+    const rejecting = permissions(() => Promise.reject(new TypeError('unsupported')));
+
+    expect(await browserLocationService(service, undefined, rejecting).permission()).toBe('prompt');
+  });
+
+  it('Geolocation API が無い環境では denied を返す', async () => {
+    expect(await browserLocationService(undefined).permission()).toBe('denied');
+  });
+});

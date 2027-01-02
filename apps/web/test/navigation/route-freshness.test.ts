@@ -96,7 +96,7 @@ describe('締切のタイマー', () => {
     const store = createAppStore(
       { destination: '渋谷駅', destinationLatLng: goal },
       () => current,
-      { request: async () => locationDenied },
+      { permission: async () => 'granted', request: async () => locationDenied },
       routeService,
     );
     store.getState().attachNavigator(() => {});

@@ -18,6 +18,7 @@ import { PlaceFieldButton } from '../search/place-field-button';
 import { TypeaheadField } from '../search/typeahead-field';
 import { departureLabelText } from '../../state/derived';
 import type { AppStore } from '../../state/store';
+import { LocationConsent } from './location-consent';
 
 interface HomeScreenProps {
   store: StoreApi<AppStore>;
@@ -47,6 +48,16 @@ export function HomeScreen({
 
   const destinationField = useRef<HTMLInputElement>(null);
 
+  const originField = useRef<HTMLInputElement>(null);
+
+  const goSearchOrigin = () => {
+    if (isDesktop) {
+      originField.current?.focus();
+      return;
+    }
+    go(Screen.searchOrigin);
+  };
+
   const goSearch = () => {
     if (isDesktop) {
       destinationField.current?.focus();
@@ -56,6 +67,17 @@ export function HomeScreen({
   };
 
   const currentLocationText = departureLabelText(null, locationState);
+
+  const originMissing =
+    origin === null && (locationState.kind === 'unasked' || locationState.kind === 'denied');
+  const cta = nextStep();
+
+  function nextStep(): NextStep {
+    if (destination === null) return { label: ja.homeChooseDestination, onPress: goSearch };
+    if (originMissing) return { label: ja.homeChooseOrigin, onPress: goSearchOrigin };
+    if (onStartSearch === null) return { label: ja.homeSearchRouteNotReady, onPress: null };
+    return { label: ja.homeSearchRoute, onPress: onStartSearch };
+  }
 
   return (
     <main className="mx-auto flex min-h-(--screen-min-height) max-w-[620px] flex-col gap-3 px-5 pt-5 pb-9">
@@ -83,15 +105,14 @@ export function HomeScreen({
               places={deps.places}
               recents={deps.recents.origin}
               emptyText={currentLocationText}
+              inputRef={originField}
             />
           ) : (
             <PlaceFieldButton
               label={ja.homeDepartureLabel}
               value={origin}
               placeholder={currentLocationText}
-              onClick={() => {
-                go(Screen.searchOrigin);
-              }}
+              onClick={goSearchOrigin}
             />
           )}
         </div>
@@ -116,6 +137,8 @@ export function HomeScreen({
           )}
         </div>
       </section>
+
+      <LocationConsent store={store} onChooseOrigin={goSearchOrigin} />
 
       <section className="mt-6">
         <h2 className="my-[0.83em] flex items-center gap-[5px] px-1 pb-2 text-[13px] font-extrabold tracking-[0.08em] text-ink-2">
@@ -149,11 +172,15 @@ export function HomeScreen({
 
       <Button
         className="min-h-15 rounded-[20px] text-[18px] tracking-[0.06em] shadow-cta-primary"
-        disabled={destination !== null && onStartSearch === null}
-        onClick={destination !== null ? (onStartSearch ?? noop) : goSearch}
+        disabled={cta.onPress === null}
+        onClick={cta.onPress ?? undefined}
       >
-        {destination !== null ? <RoutesIcon size={20} /> : <SearchIcon size={19} />}
-        {ctaLabel(destination, onStartSearch)}
+        {destination !== null && !originMissing ? (
+          <RoutesIcon size={20} />
+        ) : (
+          <SearchIcon size={19} />
+        )}
+        {cta.label}
       </Button>
 
       <nav className="flex justify-center gap-4" aria-label={ja.legalSection}>
@@ -167,12 +194,10 @@ export function HomeScreen({
 const placeRow = 'flex flex-col gap-1.5 py-2 pl-[38px]';
 const placeLabel = 'block text-[12px] font-bold tracking-[0.06em] text-ink-2';
 
-function ctaLabel(destination: string | null, onStartSearch: (() => void) | null): string {
-  if (destination === null) return ja.homeChooseDestination;
-  return onStartSearch === null ? ja.homeSearchRouteNotReady : ja.homeSearchRoute;
+interface NextStep {
+  label: string;
+  onPress: (() => void) | null;
 }
-
-function noop(): void {}
 
 function LegalLink({ label, href }: { label: string; href: string }) {
   return (

@@ -5,8 +5,8 @@ import type { AppStore } from '../state/store';
 
 export function useInitialLocation(store: StoreApi<AppStore>): void {
   useEffect(() => {
-    const { locationState, refreshLocation } = store.getState();
+    const { locationState, initializeLocation } = store.getState();
     if (locationState.kind !== 'loading') return;
-    void refreshLocation();
+    void initializeLocation();
   }, [store]);
 }
