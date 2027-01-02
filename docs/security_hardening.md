@@ -109,7 +109,7 @@
   `localhost` を許可したキーが公開される。逆だと本番で地図だけが出ない）。
 - **プロキシ用キー**: 制限後も `placesProxy` / `googleWalkProxy` / `googleWalkMatrixProxy` / `exactWalkMax` が 200 を返すこと。
   API 制限を絞りすぎると上流が 403 を返すが、プロキシはこれを **502** に変換して上流ボディを素通しする
-  （`functions/src/index.ts` の `UPSTREAM_FAILED` 経路）。アプリ側からは「検索できない」としか見えず
+  （`functions/src/upstream.ts` の `UPSTREAM_FAILED` 経路）。アプリ側からは「検索できない」としか見えず
   原因が読めないため、構造化ログの `search_request`（`status="failure"`・`httpStatus=403`）で確認する
   （`docs/ops/observability.md` §2）。
 - 正規アプリからの地図表示・ルート検索が引き続き動作すること。
@@ -182,7 +182,7 @@ Firebase 自身も「replay protection は往復が増えるため、**特に機
 
 #### クライアントとサーバーの対応
 
-- サーバー: `shouldConsumeAppCheckToken()`（`functions/src/index.ts`）
+- サーバー: `shouldConsumeAppCheckToken()`（`functions/src/app-check.ts`）
 - クライアント: `AppCheckHttpClient.requiresLimitedUseToken()`（`apps/web/src/http/app-check-http-client.ts`）
 
 **この2つは厳密に一致させること。** ずれは両方向とも実害がある。
@@ -411,7 +411,7 @@ Origin ヘッダの無いリクエスト（モバイル・curl）はサーバー
 
 ### 許可する Origin
 
-`isAllowedOrigin()`（`functions/src/index.ts`）が判定する。
+`isAllowedOrigin()`（`functions/src/cors.ts`）が判定する。
 
 | Origin | 用途 |
 | --- | --- |
@@ -441,7 +441,7 @@ Origin ヘッダの無いリクエスト（モバイル・curl）はサーバー
 
 ### 配信ドメインを変えるとき
 
-`CORS_ALLOWED_HOST`（`functions/src/index.ts`）を変更し、`functions/test/handler-integration.test.ts`
+`CORS_ALLOWED_HOST`（`functions/src/cors.ts`）を変更し、`functions/test/handler-integration.test.ts`
 の「Origin 許可リスト」の許可・拒否ケースを併せて更新する。① の地図表示用キーの
 HTTP リファラ制限（配信ドメインのみ）も同じタイミングで直す。
 

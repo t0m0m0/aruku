@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { checkRateLimitInMemory, rateLimitMapSize, resetRateLimit } from '../src/index';
+import { checkRateLimitInMemory, rateLimitMapSize, resetRateLimit } from '../src/rate-limiter';
 
 const checkRateLimit = checkRateLimitInMemory;
 

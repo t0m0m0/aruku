@@ -13,7 +13,7 @@ on:
 # 本番と同じ MAPS_WEB_API_KEY を焼いた成果物になるが、リファラー制限は
 # デプロイごとに変わるサブドメインを追随できず、`*.pages.dev` を許可すれば
 # 他人の Pages プロジェクトからも使えるキーになる（docs/security_hardening.md ①）。
-# `isAllowedOrigin()`（functions/src/index.ts）も `*.aruku.pages.dev` を通すため、
+# `isAllowedOrigin()`（functions/src/cors.ts）も `*.aruku.pages.dev` を通すため、
 # プレビューが出ればプロキシの Origin 許可リストは素通りする。
 #
 # **この方針はこのファイルでは担保できない。** 配信経路はここの wrangler だけではなく、

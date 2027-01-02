@@ -9,7 +9,7 @@ vi.mock('firebase-admin/app-check', () => ({
 import type { Request } from 'firebase-functions/v2/https';
 import type { Response } from 'express';
 
-import { shouldConsumeAppCheckToken, verifyAppCheck } from '../src/index';
+import { shouldConsumeAppCheckToken, verifyAppCheck } from '../src/app-check';
 
 interface FakeRes {
   statusCode?: number;
