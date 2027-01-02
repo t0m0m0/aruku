@@ -5,7 +5,7 @@ import { RouteSegment, SegmentType } from '../models/route-plan';
 import { decodePolyline } from '../polyline';
 import { firstAcceptedInOrder } from '../promises';
 import { startedStopwatch } from '../stopwatch';
-import { plusMinutes } from '../time';
+import { plusMinutes, type Duration } from '../time';
 import { parseDurationMin, walkCacheKey } from './access-walk-matrix';
 import { SearchCanceledException } from './cancellation';
 import { measureShortlist, reachableWithinBudget, RouteCandidate } from './hybrid-route-selector';
@@ -16,7 +16,7 @@ import {
   hasUnverifiedTransit,
   kcalPerKm,
 } from './route-plan-builder';
-import { RouteException } from './route-service';
+import { bestEffortBoardingPatience, RouteException } from './route-service';
 import type { LastResortBus, SearchSession, WalkLegCache } from './search-session';
 import type { TransitApiClient } from './transit-api-client';
 import { parseGuidancePlan, type TransitOption } from './transit-plan-parser';
@@ -35,6 +35,7 @@ interface EndpointOptions {
   needFrom?: boolean;
   needTo?: boolean;
   requireTimetable?: boolean;
+  patience?: Duration;
 }
 
 interface TransitEndpoints {
@@ -191,8 +192,11 @@ export class CandidateMeasurer {
     const depths = new Array<number>(candidates.length).fill(0);
     const resolved = await Promise.all(
       candidates.map((c, i) =>
-        this.resolveBoardingTimes(c, departureAt, () => {
-          depths[i]++;
+        this.resolveBoardingTimes(c, departureAt, {
+          onRedraw: () => {
+            depths[i]++;
+          },
+          patience: bestEffortBoardingPatience,
         }),
       ),
     );
@@ -255,8 +259,10 @@ export class CandidateMeasurer {
     try {
       const walked = await this.enrichWalkGeometry(c, session.walkCache);
       walkSw.stop();
-      const e = await this.resolveBoardingTimes(walked, departureAt, () => {
-        steps++;
+      const e = await this.resolveBoardingTimes(walked, departureAt, {
+        onRedraw: () => {
+          steps++;
+        },
       });
       sw.stop();
       ledger.record({
@@ -398,7 +404,7 @@ export class CandidateMeasurer {
   async resolveBoardingTimes(
     cand: RouteCandidate,
     departureAt: Date,
-    onRedraw?: () => void,
+    options: { onRedraw?: () => void; patience?: Duration } = {},
   ): Promise<RouteCandidate> {
     const segs = [...cand.segments];
     let changed = false;
@@ -409,12 +415,12 @@ export class CandidateMeasurer {
       if (seg.polyline.length < 2) continue;
       const cumBefore = arrivalMinutes(segs.slice(0, i), departureAt);
       const boardAt = plusMinutes(departureAt, cumBefore);
-      onRedraw?.();
+      options.onRedraw?.();
       const ep = await this.fetchTransitEndpoints(
         seg.polyline[0],
         seg.polyline[seg.polyline.length - 1],
         boardAt,
-        { purpose: 'boarding', type: seg.type, line: seg.line },
+        { purpose: 'boarding', type: seg.type, line: seg.line, patience: options.patience },
       );
       if (ep === null || ep.dep === null) continue;
       if (ep.dep.getTime() < boardAt.getTime()) continue;
@@ -452,6 +458,7 @@ export class CandidateMeasurer {
       body = await this.api.fetchGuidanceAt(board, alight, at, {
         allowBus: type === SegmentType.bus,
         purpose: options.purpose,
+        patience: options.patience,
       });
     } catch (error) {
       if (!(error instanceof RouteException)) throw error;
