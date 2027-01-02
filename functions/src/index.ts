@@ -11,6 +11,7 @@ import { getStorage } from 'firebase-admin/storage';
 
 import { CLIENT_LOG_MAX_BYTES, parseClientLog } from './client-log';
 import { asRecord, isRecord } from './json';
+import { toPlaceLocation, toPlaceSuggestions } from './places-response';
 import { toLegacyAutocomplete, toLegacyDetails } from './places-transform';
 import { checkRateLimit, RATE_LIMIT, WALK_RATE_LIMIT } from './rate-limiter';
 import {
@@ -467,14 +468,7 @@ function buildLocationBias(
 ): { circle: { center: { latitude: number; longitude: number }; radius: number } } | undefined {
   const center = parseLatLon(query);
   if (!center) return undefined;
-
-  const requested = Number(queryParam(query, 'radius'));
-  const radius =
-    Number.isFinite(requested) && requested > 0
-      ? Math.min(requested, PLACES_BIAS_RADIUS_M)
-      : PLACES_BIAS_RADIUS_M;
-
-  return { circle: { center, radius } };
+  return { circle: { center, radius: PLACES_BIAS_RADIUS_M } };
 }
 
 type RawHandler = (req: Request, res: Response) => void | Promise<void>;
@@ -555,7 +549,8 @@ export const placesProxy = onRequest(
         }),
       );
       if (data === UPSTREAM_FAILED) return;
-      res.json(toLegacyAutocomplete(data));
+      const places = toPlaceSuggestions(data);
+      res.json({ ...toLegacyAutocomplete(data), ...(places !== null ? { places } : {}) });
       return;
     }
 
@@ -577,7 +572,7 @@ export const placesProxy = onRequest(
         },
       );
       if (data === UPSTREAM_FAILED) return;
-      res.json(toLegacyDetails(data));
+      res.json({ ...toLegacyDetails(data), location: toPlaceLocation(data) });
       return;
     }
 

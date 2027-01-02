@@ -380,7 +380,7 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
         },
       },
     });
-    expect(res.body).toEqual({ status: 'ZERO_RESULTS', predictions: [] });
+    expect(res.body).toEqual({ status: 'ZERO_RESULTS', predictions: [], places: [] });
   });
 
   it('placesProxy autocomplete: lat/lon を origin として送る（距離取得・#146 C案）', async () => {
@@ -409,19 +409,50 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
     expect(cap.sent()).not.toHaveProperty('origin');
   });
 
-  it('placesProxy autocomplete: radius 指定は上限 50000 にクランプする', async () => {
-    const cap = mockUpstreamCapture({ suggestions: [] });
+  it('placesProxy autocomplete: 切り替えの間は、画面が要る項目の形と旧形式の両方を返す（#571）', async () => {
+    mockUpstream({
+      suggestions: [
+        {
+          placePrediction: {
+            placeId: 'id_a',
+            text: { text: 'Aビル, 東京都' },
+            structuredFormat: { mainText: { text: 'Aビル' }, secondaryText: { text: '東京都' } },
+          },
+        },
+      ],
+    });
     const res = makeRes();
     await invokeHandler(
       placesProxy,
-      makeReq({
-        query: { action: 'autocomplete', input: 'x', lat: '35', lon: '139', radius: '999999' },
-      }),
+      makeReq({ query: { action: 'autocomplete', input: 'A' } }),
       res,
     );
-    expect(
-      (cap.sent() as { locationBias: { circle: { radius: number } } }).locationBias.circle.radius,
-    ).toBe(50000);
+    expect(res.body).toEqual({
+      status: 'OK',
+      predictions: [
+        {
+          place_id: 'id_a',
+          description: 'Aビル, 東京都',
+          terms: [{ value: 'Aビル' }, { value: '東京都' }],
+        },
+      ],
+      places: [{ placeId: 'id_a', name: 'Aビル', address: '東京都' }],
+    });
+  });
+
+  it('placesProxy details: 切り替えの間は、座標だけの形と旧形式の両方を返す（#571）', async () => {
+    mockUpstream({ location: { latitude: 35.6, longitude: 139.7 } });
+    const res = makeRes();
+    await invokeHandler(
+      placesProxy,
+      makeReq({ query: { action: 'details', place_id: 'id_a' } }),
+      res,
+    );
+    expect(res.body).toEqual({
+      status: 'OK',
+      result: { geometry: { location: { lat: 35.6, lng: 139.7 } } },
+      location: { lat: 35.6, lng: 139.7 },
+    });
   });
 
   it('placesProxy autocomplete: lat/lon 欠落時は locationBias を付けない', async () => {
@@ -481,20 +512,6 @@ describe('ハンドラ統合（502 分岐・透過）', () => {
       res,
     );
     expect(cap.sent()).toEqual({ input: '渋谷', languageCode: 'ja', includedRegionCodes: ['jp'] });
-  });
-
-  it('placesProxy details: location を変換し result.geometry へ畳む', async () => {
-    mockUpstream({ location: { latitude: 35.658, longitude: 139.701 } });
-    const res = makeRes();
-    await invokeHandler(
-      placesProxy,
-      makeReq({ query: { action: 'details', place_id: 'id_x' } }),
-      res,
-    );
-    expect(res.body).toEqual({
-      status: 'OK',
-      result: { geometry: { location: { lat: 35.658, lng: 139.701 } } },
-    });
   });
 
   it('placesProxy details: place_id 欠落は 400 で上流を呼ばない', async () => {
@@ -610,6 +627,7 @@ describe('ハンドラ統合（タイムアウト・信頼性ガード / issue #
     expect(res.body).toEqual({
       status: 'OK',
       result: { geometry: { location: { lat: 35.658, lng: 139.701 } } },
+      location: { lat: 35.658, lng: 139.701 },
     });
   });
 
@@ -678,6 +696,7 @@ describe('ハンドラ統合（タイムアウト・信頼性ガード / issue #
     expect(res.body).toEqual({
       status: 'OK',
       result: { geometry: { location: { lat: 35.658, lng: 139.701 } } },
+      location: { lat: 35.658, lng: 139.701 },
     });
   });
 
