@@ -69,7 +69,7 @@ function setup(initial: Partial<RouteCore> = {}) {
       ...initial,
     },
     () => noon,
-    { request: async () => locationDenied },
+    { permission: async () => 'granted', request: async () => locationDenied },
     routeService,
   );
   store.getState().attachNavigator(navigate);
@@ -348,7 +348,7 @@ describe('日を跨いでから見た固定出発の日付', () => {
         route: plan(),
       },
       () => searchedOn,
-      { request: async () => locationDenied },
+      { permission: async () => 'granted', request: async () => locationDenied },
       { plan: async () => plan() },
     );
     store.getState().attachNavigator(vi.fn());

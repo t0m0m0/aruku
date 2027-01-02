@@ -7,7 +7,11 @@ import type { PlanArgs, RouteService } from '@aruku/engine/services/route-servic
 import { ErrorScreen } from '../../../src/features/error/error-screen';
 import { GeoPoint } from '@aruku/engine/models/geo-point';
 
-import { locationAvailable, locationDenied } from '../../../src/location/location-state';
+import {
+  locationAvailable,
+  locationDenied,
+  locationUnasked,
+} from '../../../src/location/location-state';
 import { Screen, screenPath } from '../../../src/navigation/screens';
 import { RouteErrorKind } from '../../../src/state/app-state';
 import { createAppStore, type AppStore } from '../../../src/state/store';
@@ -25,7 +29,7 @@ function setup(kind: RouteErrorKind | null, located = false) {
   store = createAppStore(
     { routeErrorKind: kind, destination: '渋谷駅' },
     () => new Date(2026, 8, 13, 12, 0, 0),
-    { request },
+    { permission: async () => 'granted', request },
     routeService,
   );
   store.setState({ locationState: locationDenied });
@@ -134,6 +138,21 @@ describe('現在地が取れなかったときの再試行', () => {
     expect(plan).toHaveBeenCalledOnce();
   });
 
+  it('まだ許可を求めていなければ、ダイアログを出さずに説明のあるホームへ戻す', async () => {
+    const { navigate, request, plan } = setup(RouteErrorKind.noLocation);
+    act(() => {
+      store.setState({ locationState: locationUnasked });
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '再試行' }));
+    });
+
+    expect(navigate).toHaveBeenCalledWith(screenPath[Screen.home]);
+    expect(request).not.toHaveBeenCalled();
+    expect(plan).not.toHaveBeenCalled();
+  });
+
   it('現在地と無関係な失敗では取り直さない', async () => {
     const { request, plan } = setup(RouteErrorKind.timeout);
 
@@ -154,7 +173,7 @@ describe('画面を離れた後の再試行', () => {
     store = createAppStore(
       { routeErrorKind: RouteErrorKind.noLocation, destination: '渋谷駅' },
       () => new Date(2026, 8, 13, 12, 0, 0),
-      { request: () => new Promise((r) => (resolve = r)) },
+      { permission: async () => 'granted', request: () => new Promise((r) => (resolve = r)) },
       { plan },
     );
     store.setState({ locationState: locationDenied });

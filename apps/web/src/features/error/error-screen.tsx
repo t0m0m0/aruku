@@ -38,7 +38,13 @@ export function ErrorScreen({ store }: ErrorScreenProps) {
   };
 
   async function retrySearch(): Promise<void> {
-    if (kind === RouteErrorKind.noLocation) await refreshLocation();
+    if (kind === RouteErrorKind.noLocation) {
+      if (store.getState().locationState.kind === 'unasked') {
+        go(Screen.home);
+        return;
+      }
+      await refreshLocation();
+    }
     if (!alive.current) return;
     await startSearch();
   }

@@ -17,7 +17,9 @@ import { classifyRouteError } from './route-error';
 import { Screen, screenPath } from '../navigation/screens';
 import { browserLocationService, type LocationService } from '../location/geolocation';
 import {
+  locationDenied,
   locationLoading,
+  locationUnasked,
   locationUnavailable,
   type LocationState,
 } from '../location/location-state';
@@ -26,6 +28,8 @@ import type { RouteCore } from './app-state';
 export type Navigate = (path: string) => void;
 
 export interface AppActions {
+  initializeLocation: () => Promise<void>;
+
   refreshLocation: () => Promise<void>;
 
   setDestination: (name: string | null, latLng?: GeoPoint | null) => void;
@@ -111,25 +115,47 @@ export function createAppStore(
 
   let inFlight: Promise<void> | null = null;
 
+  function requestPosition(): Promise<LocationState> {
+    return location.request().catch(() => locationUnavailable);
+  }
+
+  async function positionIfPermitted(): Promise<LocationState> {
+    const permission = await location.permission().catch(() => 'prompt' as const);
+    switch (permission) {
+      case 'granted':
+        return requestPosition();
+      case 'denied':
+        return locationDenied;
+      case 'prompt':
+        return locationUnasked;
+    }
+  }
+
+  function locate(
+    set: (located: Pick<AppAmbient, 'locationState'>) => void,
+    find: () => Promise<LocationState>,
+  ): Promise<void> {
+    if (inFlight !== null) return inFlight;
+
+    set({ locationState: locationLoading });
+    inFlight = find()
+      .then((result) => {
+        set({ locationState: result });
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+    return inFlight;
+  }
+
   return createStore<AppStore>()((set, get) => ({
     ...initialCore(now),
     locationState: locationLoading,
     ...initial,
 
-    refreshLocation() {
-      if (inFlight !== null) return inFlight;
+    initializeLocation: () => locate(set, positionIfPermitted),
 
-      inFlight = location
-        .request()
-        .catch(() => locationUnavailable)
-        .then((result) => {
-          set({ locationState: result });
-        })
-        .finally(() => {
-          inFlight = null;
-        });
-      return inFlight;
-    },
+    refreshLocation: () => locate(set, requestPosition),
 
     setDestination(name: string | null, latLng: GeoPoint | null = null) {
       set({ destination: name, destinationLatLng: latLng });

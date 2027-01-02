@@ -12,6 +12,7 @@ import {
   locationDenied,
   type LocationState,
 } from '../../../src/location/location-state';
+import type { LocationPermission } from '../../../src/location/geolocation';
 import { stubViewport } from '../../layout/viewport';
 import { ja } from '../../../src/i18n/ja';
 import type { ScreenDeps } from '../../../src/navigation/screen-deps';
@@ -33,6 +34,7 @@ interface Options {
   now?: Date;
   onStartSearch?: (() => void) | null;
   locations?: LocationState[];
+  permission?: LocationPermission;
   deps?: ScreenDeps;
 }
 
@@ -69,7 +71,10 @@ function setup(initial: Partial<RouteCore> = {}, options: Options = {}) {
   const at = options.now ?? noon;
   const results = [...(options.locations ?? [locationDenied])];
   const request = vi.fn(() => Promise.resolve(results.shift() ?? locationDenied));
-  store = createAppStore(initial, () => at, { request });
+  store = createAppStore(initial, () => at, {
+    permission: async () => options.permission ?? 'granted',
+    request,
+  });
   store.getState().attachNavigator(navigate);
 
   const deps = options.deps ?? screenDeps();
@@ -136,7 +141,7 @@ describe('ホームの出発地', () => {
     expect(screen.getByRole('button', { name: '出発 新宿駅' })).toBeDefined();
   });
 
-  it('指定が無ければ開いた時点で現在地を取りに行き、結果を出す', async () => {
+  it('許可済みで指定が無ければ、開いた時点で現在地を取りに行き、結果を出す', async () => {
     const { request } = setup();
 
     expect(screen.getByText('現在地 · 取得中...')).toBeDefined();
@@ -171,6 +176,115 @@ describe('ホームの出発地', () => {
 
     expect(navigate).toHaveBeenCalledWith('/home/search-origin');
   });
+});
+
+describe('現在地の事前説明', () => {
+  const explanation = () => screen.findByRole('region', { name: '現在地を出発地に使いますか？' });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('許可を求める前に、用途・送信先・保存と削除を説明する', async () => {
+    const { request } = setup({}, { permission: 'prompt' });
+
+    const card = within(await explanation());
+
+    expect(card.getByText(/出発地の設定、経路の計算、近い地点を優先した検索/)).toBeDefined();
+    expect(card.getByText(/Google.*Transit API/)).toBeDefined();
+    expect(card.getByText(/データベースには保存しません.*30日後に削除/)).toBeDefined();
+    expect(card.getByRole('link', { name: 'プライバシーポリシー' }).getAttribute('href')).toBe(
+      '/privacy',
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('「現在地を使う」を押して初めて現在地を求め、取れたら説明を畳む', async () => {
+    const { request } = setup(
+      {},
+      { permission: 'prompt', locations: [locationAvailable(somewhere)] },
+    );
+    const card = within(await explanation());
+
+    fireEvent.click(card.getByRole('button', { name: '現在地を使う' }));
+
+    expect(request).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('button', { name: '出発 現在地' })).toBeDefined();
+    expect(screen.queryByRole('region', { name: '現在地を出発地に使いますか？' })).toBeNull();
+  });
+
+  it('使わないときは、現在地を求めずに出発地の検索へ行ける', async () => {
+    const { navigate, request } = setup({}, { permission: 'prompt' });
+    const card = within(await explanation());
+
+    fireEvent.click(card.getByRole('button', { name: '出発地を自分で選ぶ' }));
+
+    expect(navigate).toHaveBeenCalledWith(screenPath[Screen.searchOrigin]);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('デスクトップ幅では、使わないときに出発地の欄へ焦点を移す', async () => {
+    stubViewport(true);
+    const { navigate } = setup({}, { permission: 'prompt' });
+    const card = within(await explanation());
+
+    fireEvent.click(card.getByRole('button', { name: '出発地を自分で選ぶ' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: '出発地を検索' }));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('ブラウザで拒否したら、使えないことと直し方を出す', async () => {
+    setup({}, { permission: 'prompt', locations: [locationDenied] });
+    const card = within(await explanation());
+
+    fireEvent.click(card.getByRole('button', { name: '現在地を使う' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      '位置情報が許可されていません',
+    );
+    expect(screen.getByRole('button', { name: '出発 位置情報なし' })).toBeDefined();
+    expect(screen.queryByRole('region', { name: '現在地を出発地に使いますか？' })).toBeNull();
+  });
+
+  it('拒否済みのブラウザでは、求め直さずに使えないことを出す', async () => {
+    const { request } = setup({}, { permission: 'denied' });
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      '位置情報が許可されていません',
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each(['prompt', 'denied'] as const)(
+    '出発地を選んであれば、許可が %s でも案内を出さない',
+    async (permission) => {
+      const { store } = setup({ origin: '新宿駅', originLatLng: somewhere }, { permission });
+
+      await vi.waitFor(() => {
+        expect(store.getState().locationState.kind).not.toBe('loading');
+      });
+
+      expect(screen.queryByRole('region', { name: '現在地を出発地に使いますか？' })).toBeNull();
+      expect(screen.queryByRole('status')).toBeNull();
+    },
+  );
+
+  it.each(['prompt', 'denied'] as const)(
+    '許可が %s で出発地が無ければ、検索の代わりに出発地を選ばせる',
+    async (permission) => {
+      const onStartSearch = vi.fn();
+      const { navigate } = setup(
+        { destination: '高尾山口駅', destinationLatLng: somewhere },
+        { permission, onStartSearch },
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: '出発地を選ぶ' }));
+
+      expect(navigate).toHaveBeenCalledWith(screenPath[Screen.searchOrigin]);
+      expect(onStartSearch).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('ホームの目的地', () => {
