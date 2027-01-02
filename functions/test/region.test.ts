@@ -7,7 +7,6 @@ import {
   googleWalkMatrixProxy,
   googleWalkProxy,
   placesProxy,
-  rideDepartures,
 } from '../src/index';
 
 function endpoint(fn: HttpsFunction): { region?: string[]; maxInstances?: number } | undefined {
@@ -23,7 +22,6 @@ const ALL_PROXIES = [
   ['googleWalkMatrixProxy', googleWalkMatrixProxy],
   ['placesProxy', placesProxy],
   ['exactWalkMax', exactWalkMax],
-  ['rideDepartures', rideDepartures],
   ['clientLog', clientLog],
 ] as const;
 

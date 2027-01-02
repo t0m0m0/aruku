@@ -19,7 +19,6 @@ import {
   logExactWalkMax,
   logRequestLatency,
   logRequestOutcome,
-  logRideDeparture,
 } from './metrics';
 import { createUpstreamCache } from './upstream-cache';
 import { refreshTimetablePacks as refreshPacks } from './timetable-pack/refresh';
@@ -30,7 +29,6 @@ import {
   type ScanStage,
   type MatrixElement,
 } from './exact-walk-max';
-import { parseRideDepartureQuery, resolveRideDeparture } from './ride-departures';
 import { parsePoint, type LatLng } from './geo';
 
 export {
@@ -167,7 +165,6 @@ const DEFAULT_APP_CHECK_CONSUME_ENDPOINTS = [
   'placesProxy',
   'googleWalkMatrixProxy',
   'exactWalkMax',
-  'rideDepartures',
 ];
 
 export function shouldConsumeAppCheckToken(endpoint: string): boolean {
@@ -905,41 +902,6 @@ export const exactWalkMax = onRequest(
         .status(timedOut ? 504 : 502)
         .json({ error: timedOut ? 'upstream timeout' : 'upstream error' });
     }
-  }),
-);
-
-export const rideDepartures = onRequest(
-  { secrets: [rateLimitHmacKeySecret], memory: '1GiB' },
-  withRequestLatency('rideDepartures', async (req, res) => {
-    if (handleCors(req, res)) return;
-
-    if (!(await verifyAppCheck(req, res, { endpoint: 'rideDepartures' }))) return;
-
-    if (!(await checkRateLimit(clientIp(req), WALK_RATE_LIMIT, 'rideDepartures'))) {
-      res.status(429).json({ error: 'Too many requests' });
-      return;
-    }
-
-    const parsed = parseRideDepartureQuery(req.query, new Date());
-    if ('error' in parsed) {
-      res.status(400).json({ error: parsed.error });
-      return;
-    }
-
-    const result = await resolveRideDeparture(parsed, {
-      day: (serviceDate) => scanDay(serviceDate),
-    });
-    if (result === null) {
-      res.status(503).json({ error: 'timetable unavailable' });
-      return;
-    }
-    logRideDeparture({
-      outcome: result.outcome,
-      line: parsed.line,
-      boardNamed: parsed.boardName.trim() !== '',
-      alightNamed: parsed.alightName.trim() !== '',
-    });
-    res.json(result.response);
   }),
 );
 
