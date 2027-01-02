@@ -37,7 +37,6 @@ interface EndpointOptions {
   needFrom?: boolean;
   needTo?: boolean;
   requireTimetable?: boolean;
-  strict?: boolean;
 }
 
 interface TransitEndpoints {
@@ -47,16 +46,11 @@ interface TransitEndpoints {
   arr: Date | null;
 }
 
-export interface PackMismatch {
-  readonly line: string;
-  readonly pack: PackRide;
-  readonly transit: { from: string; to: string; dep: Date; arr: Date };
-}
+export type PackRideListener = (seg: RouteSegment, boardAt: Date, ride: PackRide) => void;
 
 export interface CandidateMeasurerOptions {
   rideDepartures?: boolean;
-  verifyApi?: TransitApiClient | null;
-  onPackMismatch?: (mismatch: PackMismatch) => void;
+  onPackRide?: PackRideListener;
 }
 
 export class CandidateMeasurer {
@@ -66,33 +60,10 @@ export class CandidateMeasurer {
     options: CandidateMeasurerOptions = {},
   ) {
     this.rideDepartures = options.rideDepartures ?? false;
-    this.verifyApi = options.verifyApi ?? null;
-    this.onPackMismatch = options.onPackMismatch ?? null;
+    this.onPackRide = options.onPackRide ?? null;
   }
 
-  private readonly onPackMismatch: ((mismatch: PackMismatch) => void) | null;
-
-  private readonly verifyApi: TransitApiClient | null;
-  private readonly pendingVerifications: Promise<void>[] = [];
-
-  async settleVerifications(): Promise<void> {
-    await Promise.all(this.pendingVerifications);
-  }
-  private packVerifiedLegCount = 0;
-  private packMismatchLegCount = 0;
-  private packUnverifiedLegCount = 0;
-
-  get packVerifiedLegs(): number {
-    return this.packVerifiedLegCount;
-  }
-
-  get packMismatchLegs(): number {
-    return this.packMismatchLegCount;
-  }
-
-  get packUnverifiedLegs(): number {
-    return this.packUnverifiedLegCount;
-  }
+  private readonly onPackRide: PackRideListener | null;
 
   private readonly rideDepartures: boolean;
   private packUnavailable = false;
@@ -380,31 +351,6 @@ export class CandidateMeasurer {
     }
   }
 
-  async withMeasuredTransferWalks(
-    candidates: RouteCandidate[],
-    walkCache: WalkLegCache,
-  ): Promise<RouteCandidate[]> {
-    const measured = await Promise.all(
-      candidates.map(async (c) => {
-        const walks = c.segments.filter(
-          (s, i, segs) =>
-            s.type === SegmentType.walk &&
-            i > 0 &&
-            i < segs.length - 1 &&
-            segs[i - 1].type !== SegmentType.walk &&
-            segs[i + 1].type !== SegmentType.walk,
-        );
-        const legs = await Promise.all(
-          walks.map((s) =>
-            this.tryWalk(s.polyline[0], s.polyline[1], s.fromName, s.toName, walkCache),
-          ),
-        );
-        return legs.every((leg) => leg !== null);
-      }),
-    );
-    return candidates.filter((_, i) => measured[i]);
-  }
-
   async enrichWalkGeometry(chosen: RouteCandidate, cache: WalkLegCache): Promise<RouteCandidate> {
     const segments = await Promise.all(
       chosen.segments.map(async (seg) => {
@@ -485,7 +431,7 @@ export class CandidateMeasurer {
       const boardAt = plusMinutes(departureAt, cumBefore);
       const picked = await this.packRide(seg, boardAt);
       if (picked !== null) {
-        this.startVerification(seg, boardAt, picked);
+        this.onPackRide?.(seg, boardAt, picked);
         segs[i] = seg.copyWith({
           fromName: seg.fromName.length === 0 ? picked.from : undefined,
           toName: seg.toName.length === 0 ? picked.to : undefined,
@@ -530,47 +476,6 @@ export class CandidateMeasurer {
     return [...this.packSources.values()];
   }
 
-  private startVerification(seg: RouteSegment, boardAt: Date, picked: PackRide): void {
-    const api = this.verifyApi;
-    if (api === null) return;
-    this.pendingVerifications.push(
-      this.verifyPackRide(api, seg, boardAt, picked).catch(() => {
-        this.packUnverifiedLegCount++;
-      }),
-    );
-  }
-
-  private async verifyPackRide(
-    api: TransitApiClient,
-    seg: RouteSegment,
-    boardAt: Date,
-    picked: PackRide,
-  ): Promise<void> {
-    const ep = await this.endpointsFrom(
-      api,
-      seg.polyline[0],
-      seg.polyline[seg.polyline.length - 1],
-      boardAt,
-      { purpose: 'boarding', type: seg.type, line: seg.line, strict: true },
-    );
-    const dep = ep?.dep ?? null;
-    const arr = ep?.arr ?? null;
-    if (ep === null || dep === null || arr === null) {
-      this.packUnverifiedLegCount++;
-      return;
-    }
-    if (dep.getTime() === picked.dep.getTime() && arr.getTime() === picked.arr.getTime()) {
-      this.packVerifiedLegCount++;
-      return;
-    }
-    this.packMismatchLegCount++;
-    this.onPackMismatch?.({
-      line: seg.line ?? '',
-      pack: picked,
-      transit: { from: ep.from, to: ep.to, dep, arr },
-    });
-  }
-
   private async packRide(seg: RouteSegment, boardAt: Date): Promise<PackRide | null> {
     if (!this.rideDepartures || this.packUnavailable) return null;
     if (seg.type !== SegmentType.train || seg.line === null || seg.line.trim() === '') return null;
@@ -605,16 +510,6 @@ export class CandidateMeasurer {
     at: Date,
     options: EndpointOptions,
   ): Promise<TransitEndpoints | null> {
-    return this.endpointsFrom(this.api, board, alight, at, options);
-  }
-
-  private async endpointsFrom(
-    api: TransitApiClient,
-    board: GeoPoint,
-    alight: GeoPoint,
-    at: Date,
-    options: EndpointOptions,
-  ): Promise<TransitEndpoints | null> {
     const type = options.type ?? SegmentType.train;
     const line = options.line ?? null;
     const needFrom = options.needFrom ?? false;
@@ -623,7 +518,7 @@ export class CandidateMeasurer {
 
     let body: JsonMap;
     try {
-      body = await api.fetchGuidanceAt(board, alight, at, {
+      body = await this.api.fetchGuidanceAt(board, alight, at, {
         allowBus: type === SegmentType.bus,
         purpose: options.purpose,
       });
@@ -636,14 +531,8 @@ export class CandidateMeasurer {
         o.segments.filter((s) => s.type === type).length === 1 &&
         o.segments.every((s) => s.type === type || s.type === SegmentType.walk),
     );
-    const comparable =
-      options.strict === true
-        ? direct.filter((o) => isComparableOption(o, at))
-        : requireTimetable
-          ? comparableFrom(direct, at)
-          : direct;
+    const comparable = requireTimetable ? comparableFrom(direct, at) : direct;
     const sameLine = comparable.filter((o) => firstOfType(o, type).line === line);
-    if (options.strict === true && sameLine.length === 0) return null;
     const cands =
       line === null || line.length === 0 || sameLine.length === 0 ? comparable : sameLine;
     let leastWalk: number | null = null;

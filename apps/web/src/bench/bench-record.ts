@@ -47,6 +47,15 @@ export function parseMetricsLine(line: string): Record<string, number | string> 
   return out;
 }
 
+export function measuredFields(measured: object): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(measured) as [string, unknown][]) {
+    if (typeof value === 'number') out[key] = value;
+    else if (typeof value === 'boolean') out[key] = value ? 1 : 0;
+  }
+  return out;
+}
+
 export function summarizePlan(plan: RoutePlan, departureAt: Date): BenchPlanSummary {
   return {
     totalMin: plan.totalMin,

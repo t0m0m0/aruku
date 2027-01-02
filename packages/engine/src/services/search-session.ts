@@ -27,8 +27,6 @@ export class CandidateProvenance {
 
   readonly exact = new Set<RouteCandidate>();
 
-  readonly transfer = new Set<RouteCandidate>();
-
   readonly boardSearchRound = new Map<RouteCandidate, number>();
 }
 

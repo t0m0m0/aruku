@@ -8,6 +8,7 @@ import {
 } from '@aruku/engine/services/route-service';
 import type { RouteSearchMetrics } from '@aruku/engine/services/route-diagnostics';
 import { SearchDeadline } from '@aruku/engine/services/search-deadline';
+import type { SearchVariant } from '@aruku/engine/services/search-variant';
 import { TransitRouteService } from '@aruku/engine/services/transit-route-service';
 import type { Duration } from '@aruku/engine/time';
 
@@ -51,9 +52,9 @@ export interface RouteServiceOptions {
 
   readonly exactWalkMax?: boolean;
 
-  readonly exactWalkMaxAb?: boolean;
-
   readonly rideDepartures?: boolean;
+
+  readonly createVariant?: () => SearchVariant;
 
   readonly onMetrics?: (metrics: RouteSearchMetrics) => void;
 
@@ -75,8 +76,8 @@ export function createRouteService(options: RouteServiceOptions): RouteService {
       proxyBaseUrl: options.proxyBaseUrl,
       cancellation,
       exactWalkMax: options.exactWalkMax ?? false,
-      exactWalkMaxAb: options.exactWalkMaxAb ?? false,
       rideDepartures: options.rideDepartures ?? false,
+      variant: options.createVariant?.(),
       onMetrics: options.onMetrics,
       deadline: new SearchDeadline(searchDeadlineBudget),
     });

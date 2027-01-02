@@ -9,7 +9,7 @@ import {
   type TimetableSource,
 } from '../models/route-plan';
 import type { TimeValue } from '../models/time-value';
-import { startedStopwatch, type Stopwatch } from '../stopwatch';
+import { startedStopwatch } from '../stopwatch';
 import { dateTime, plusMinutes, seconds, type Duration } from '../time';
 import {
   applyWalkMatrixRows,
@@ -23,8 +23,8 @@ import {
   comparableFrom,
   isComparableOption,
   maxMeasureShortlist,
+  type PackRideListener,
   type Selection,
-  type PackMismatch,
 } from './candidate-measurer';
 import { SearchCanceledException, type CancellationToken } from './cancellation';
 import {
@@ -39,18 +39,12 @@ import {
   walkFeasiblePrefixCount,
   type FrontierStations,
 } from './hybrid-route-selector';
-import {
-  exactWalkCandidates,
-  exactWalkTransferCandidates,
-  timetableSources,
-} from './exact-walk-candidates';
+import { exactWalkCandidates, timetableSources, type ExactWalkEnds } from './exact-walk-candidates';
 import { TimeoutException, type HttpClient } from './http-client';
 import { ignore, withTimeout } from '../promises';
 import {
   ArrivalWaveOutcome,
-  BestEffortLedger,
   BoardSearchStats,
-  EnrichLatencyLedger,
   RouteDiagnostics,
   RouteSearchMetrics,
 } from './route-diagnostics';
@@ -64,12 +58,12 @@ import {
   walkMetersPerMinute,
 } from './route-plan-builder';
 import { RouteException, RoutePhase, type PlanArgs, type SearchEngine } from './route-service';
-import { runExactWalkAb } from './exact-walk-ab';
 import { SearchDeadline } from './search-deadline';
 import { LastResortBus, SearchSession, WalkLegCache } from './search-session';
+import type { ExactTake, SearchVariant, VariantOutcome } from './search-variant';
 import { mergeTimetableSources } from './timetable-sources';
 import { parseGuidancePlan, type TransitOption } from './transit-plan-parser';
-import { TransitApiClient } from './transit-api-client';
+import { TransitApiClient, type TransitApiClientInit } from './transit-api-client';
 
 interface SearchFrame {
   origin: GeoPoint;
@@ -106,13 +100,11 @@ export interface TransitRouteServiceInit {
 
   exactWalkMaxGrace?: Duration | null;
 
-  exactWalkMaxAb?: boolean;
-
   rideDepartures?: boolean;
 
-  verifyRideDepartures?: boolean;
+  onPackRide?: PackRideListener;
 
-  onPackMismatch?: (mismatch: PackMismatch) => void;
+  variant?: SearchVariant;
 }
 
 export const defaultArrivalWaveGrace: Duration = seconds(5);
@@ -147,29 +139,22 @@ export class TransitRouteService implements SearchEngine {
     this.arrivalWave = init.arrivalWave ?? true;
     this.exactWalkMax = init.exactWalkMax ?? false;
     this.exactWalkMaxGrace = init.exactWalkMaxGrace ?? defaultExactWalkMaxGrace;
-    this.exactWalkMaxAb = init.exactWalkMaxAb ?? false;
-    this.api = new TransitApiClient({
+    this.variant = init.variant ?? null;
+    const apiInit: TransitApiClientInit = {
       transitClient: init.transitClient,
       proxyClient: init.proxyClient,
       transitBaseUrl: init.transitBaseUrl,
       proxyBaseUrl: init.proxyBaseUrl,
       cancellation: init.cancellation,
       deadline: init.deadline ?? SearchDeadline.none(),
-      recordForReplay: this.exactWalkMaxAb,
-    });
+    };
+    this.api = this.variant?.createApi(apiInit) ?? new TransitApiClient(apiInit);
     this.deadline = init.deadline ?? SearchDeadline.none();
     this.clock = init.clock ?? ((): Date => new Date());
     this.onMetrics = init.onMetrics ?? null;
     this.measurer = new CandidateMeasurer(this.api, this.diag, {
       rideDepartures: init.rideDepartures ?? false,
-      verifyApi:
-        init.verifyRideDepartures === true
-          ? new TransitApiClient({
-              transitClient: init.transitClient,
-              transitBaseUrl: init.transitBaseUrl,
-            })
-          : null,
-      onPackMismatch: init.onPackMismatch,
+      onPackRide: init.onPackRide,
     });
   }
 
@@ -181,7 +166,7 @@ export class TransitRouteService implements SearchEngine {
   private readonly arrivalWave: boolean;
   private readonly exactWalkMax: boolean;
   private readonly exactWalkMaxGrace: Duration;
-  private readonly exactWalkMaxAb: boolean;
+  private readonly variant: SearchVariant | null;
   private readonly onMetrics: ((metrics: RouteSearchMetrics) => void) | null;
 
   private readonly diag = new RouteDiagnostics();
@@ -208,10 +193,8 @@ export class TransitRouteService implements SearchEngine {
       : null;
     if (arrivalWave !== null) ignore(arrivalWave);
     const exactWave =
-      this.exactWalkMax || this.exactWalkMaxAb
-        ? this.api.fetchExactWalkMax(origin, destinationLatLng, departureAt, budgetMin, {
-            transfers: this.exactWalkMaxAb,
-          })
+      this.exactWalkMax || this.variant !== null
+        ? this.api.fetchExactWalkMax(origin, destinationLatLng, departureAt, budgetMin)
         : null;
     const exactSw = startedStopwatch();
     if (exactWave !== null) {
@@ -267,7 +250,6 @@ export class TransitRouteService implements SearchEngine {
     });
 
     metrics.totalMs = totalSw.elapsedMilliseconds;
-    await this.measurer.settleVerifications();
     metrics.guidanceCalls = this.api.guidanceCalls;
     metrics.guidanceDupCalls = this.api.guidanceDupCalls;
     metrics.guidanceCacheHits = this.api.guidanceCacheHits;
@@ -284,9 +266,6 @@ export class TransitRouteService implements SearchEngine {
     metrics.exactCalls = this.api.exactCalls;
     metrics.rideDepartureCalls = this.api.rideDepartureCalls;
     metrics.packBoardingLegs = this.measurer.packBoardingLegs;
-    metrics.packVerifiedLegs = this.measurer.packVerifiedLegs;
-    metrics.packMismatchLegs = this.measurer.packMismatchLegs;
-    metrics.packUnverifiedLegs = this.measurer.packUnverifiedLegs;
     if (exactWave !== null) metrics.exactMs = exactSw.elapsedMilliseconds;
     this.diag.logMetrics(metrics);
     this.onMetrics?.(metrics);
@@ -330,25 +309,24 @@ export class TransitRouteService implements SearchEngine {
 
   private async exactWaveCandidates(
     wave: Promise<JsonMap>,
-    ends: { origin: GeoPoint; goal: GeoPoint; from: string; to: string },
+    ends: ExactWalkEnds,
   ): Promise<{
     candidates: RouteCandidate[] | null;
-    transfers: RouteCandidate[];
+    body: JsonMap | null;
     capped: boolean;
     sources: TimetableSource[];
   }> {
     try {
       const body = await wave;
       const candidates = exactWalkCandidates(body, ends);
-      const transfers = this.exactWalkMaxAb ? exactWalkTransferCandidates(body, ends) : [];
       const stats = body['stats'];
       const capped = isRecord(stats) && stats['truncated'] === true;
       this.diag.log(() => `exactWalkMax: ${candidates.length}件を合流（打ち切り=${capped}）`);
-      return { candidates, transfers, capped, sources: timetableSources(body) };
+      return { candidates, body, capped, sources: timetableSources(body) };
     } catch (error) {
       if (error instanceof SearchCanceledException) throw error;
       this.diag.log(() => `exactWalkMax: 失敗（${String(error)}）→ 厳密走査の候補なしで続行`);
-      return { candidates: null, transfers: [], capped: false, sources: [] };
+      return { candidates: null, body: null, capped: false, sources: [] };
     }
   }
 
@@ -386,13 +364,9 @@ export class TransitRouteService implements SearchEngine {
     );
 
     let sources: TimetableSource[] = [];
-    const takeExact = async (wave: Promise<JsonMap>): Promise<RouteCandidate[]> => {
-      const result = await this.exactWaveCandidates(wave, {
-        origin,
-        goal,
-        from: options[0].from,
-        to: options[0].to,
-      });
+    const takeExact = async (wave: Promise<JsonMap>): Promise<ExactTake> => {
+      const ends = { origin, goal, from: options[0].from, to: options[0].to };
+      const result = await this.exactWaveCandidates(wave, ends);
       const exact = result.candidates ?? [];
       metrics.exactCandidates = result.candidates === null ? -1 : exact.length;
       metrics.exactCapped = result.capped;
@@ -401,14 +375,10 @@ export class TransitRouteService implements SearchEngine {
         provenance.exact.add(c);
         this.diag.log(() => `exact: ${this.diag.candLine(c, budgetMin, departureAt)}`);
       }
-      for (const c of result.transfers) {
-        provenance.transfer.add(c);
-        this.diag.log(() => `exact transfer: ${this.diag.candLine(c, budgetMin, departureAt)}`);
-      }
-      return exact;
+      return { candidates: exact, body: result.body, ends };
     };
-    if (ctx.exactWave !== null && !this.exactWalkMaxAb) {
-      candidates.push(...(await takeExact(ctx.exactWave)));
+    if (ctx.exactWave !== null && this.variant === null) {
+      candidates.push(...(await takeExact(ctx.exactWave)).candidates);
     }
     this.diag.log(() => `total candidates: ${candidates.length}`);
 
@@ -506,42 +476,32 @@ export class TransitRouteService implements SearchEngine {
       this.diag.log(() => '投機 board-search 空振り: collapse=false → 打ち切り');
     }
 
-    let abSw: Stopwatch | null = null;
-    if (this.exactWalkMaxAb) {
-      const ab = await runExactWalkAb(
-        { measurer: this.measurer, api: this.api, diag: this.diag },
-        {
-          a: selected,
-          poolA: [...candidates, ...(bus.candidates ?? []), ...boardSearchExtra],
-          collapseA: collapse,
-          takeExact: () =>
-            ctx.exactWave === null ? Promise.resolve([]) : takeExact(ctx.exactWave),
-          isCollapse: (chosen) =>
-            this.isCollapse(
-              chosen,
-              bus.options === null ? options : [...options, ...bus.options],
-              budgetMin,
-              departureAt,
-            ),
-          reselect: (from, rejected) =>
-            this.measurer.selectAndEnrich(from, budgetMin, departureAt, {
-              origin,
-              goal,
-              session,
-              enrichLedger: new EnrichLatencyLedger(),
-              bestEffortLedger: new BestEffortLedger(),
-              bus,
-              rejected,
-            }),
-          provenance,
-          walkCache: session.walkCache,
-          metrics,
-          budgetMin,
-          departureAt,
-        },
-      );
-      selected = ab.selected;
-      abSw = ab.abSw;
+    let compared: VariantOutcome | null = null;
+    if (this.variant !== null && ctx.exactWave !== null) {
+      const { exactWave } = ctx;
+      compared = await this.variant.compare({
+        measurer: this.measurer,
+        diag: this.diag,
+        session,
+        bus,
+        origin,
+        goal,
+        budgetMin,
+        departureAt,
+        metrics,
+        selected,
+        pool: [...candidates, ...(bus.candidates ?? []), ...boardSearchExtra],
+        collapse,
+        takeExact: () => takeExact(exactWave),
+        isCollapse: (chosen) =>
+          this.isCollapse(
+            chosen,
+            bus.options === null ? options : [...options, ...bus.options],
+            budgetMin,
+            departureAt,
+          ),
+      });
+      selected = compared.selected;
     } else {
       metrics.exactWon = provenance.exact.has(selected.chosen);
     }
@@ -552,10 +512,14 @@ export class TransitRouteService implements SearchEngine {
     metrics.recordEnrich(session.enrichLedger);
     metrics.recordBestEffort(session.bestEffortLedger);
 
-    const finalizeSw = startedStopwatch();
-    const named = await this.measurer.finalizeStationNames(selected.enriched, departureAt);
-    if (abSw === null) metrics.finalizeMs = finalizeSw.elapsedMilliseconds;
-    else metrics.abMs = abSw.elapsedMilliseconds;
+    let named: RouteCandidate;
+    if (compared === null) {
+      const finalizeSw = startedStopwatch();
+      named = await this.measurer.finalizeStationNames(selected.enriched, departureAt);
+      metrics.finalizeMs = finalizeSw.elapsedMilliseconds;
+    } else {
+      named = compared.named;
+    }
     metrics.finalWalkMinutes = named.walkMinutes;
     if (speculationAbandoned) {
       metrics.recordSpeculationWaste(trainBoardSearches);

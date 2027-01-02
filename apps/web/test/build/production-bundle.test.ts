@@ -72,6 +72,46 @@ describe('本番バンドル', () => {
   it('デバッグトークンをグローバルへ書く分岐を含まない', () => {
     expect(/FIREBASE_APPCHECK_DEBUG_TOKEN\s*\]?\s*=[^=]/.test(bundle)).toBe(false);
   });
+
+  const mentions = (identifier: string): boolean =>
+    new RegExp(`(?<![\\w$])${identifier}(?![\\w$])`, 'u').test(bundle);
+
+  it('プロパティ名は圧縮で消えない（計測専用の識別子の検査が空振りでない証拠）', () => {
+    expect(mentions('guidanceCalls')).toBe(true);
+    expect(mentions('fetchExactWalkMax')).toBe(true);
+  });
+
+  it.each([
+    ['A/B の選び直し', ['exactWalkMaxAb', 'onMeasured', 'transferWalk', 'sameStation']],
+    ['録画・再生', ['recordForReplay', 'startReplay', 'replaying']],
+    [
+      'パックの突き合わせ',
+      [
+        'verifyApi',
+        'verifyRideDepartures',
+        'onPackMismatch',
+        'packVerifiedLegs',
+        'packMismatchLegs',
+        'packUnverifiedLegs',
+      ],
+    ],
+    [
+      'A/B の計測項目',
+      [
+        'walkA',
+        'walkB',
+        'walkBPrime',
+        'transferCandidates',
+        'transferDropped',
+        'transferWon',
+        'collapseB',
+        'abMs',
+      ],
+    ],
+    ['座標補正表の監査用項目', ['offsetM', 'scrape-jreast-yokosuka']],
+  ])('計測専用の識別子を含まない: %s', (_, identifiers) => {
+    expect(identifiers.filter(mentions)).toEqual([]);
+  });
 });
 
 describe('配信物の静的ファイル', () => {

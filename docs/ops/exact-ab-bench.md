@@ -6,7 +6,7 @@
 
 ## 何を測るか
 
-1回の検索で次の3つを出す（`TransitRouteService` の `exactWalkMaxAb`）。
+1回の検索で次の3つを出す（`TransitRouteService` の `variant` に渡す `packages/engine/src/bench/exact-walk-ab.ts`。本番の JS には入らない）。
 
 - **A**: 厳密走査の候補を混ぜずに、今のパイプラインを最後まで走らせた結果
 - **B**: A の最終候補プールに厳密走査（1回乗車）の候補を足して選び直した結果

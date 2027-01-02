@@ -11,14 +11,11 @@ import { planOf } from './fixtures';
 describe('parseMetricsLine: 1行ログを集計できる値へ', () => {
   it('整数は数に、それ以外（列・番兵の -）は文字列のまま', () => {
     const m = new RouteSearchMetrics();
-    m.walkA = 70;
-    m.walkB = 86;
     m.exactCandidates = 2;
     const parsed = parseMetricsLine(m.toLogLine());
-    expect(parsed['walkA']).toEqual(70);
-    expect(parsed['walkB']).toEqual(86);
+    expect(parsed['exactCandidates']).toEqual(2);
     expect(parsed['coveredBase']).toEqual(1);
-    expect(parsed['collapseB']).toEqual(-1);
+    expect(parsed['arrivalWaveOutcome']).toEqual(-1);
     expect(parsed['boardSearchWalkByRound']).toEqual('-');
   });
 });

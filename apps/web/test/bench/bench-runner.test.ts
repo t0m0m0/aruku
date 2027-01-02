@@ -43,9 +43,12 @@ function fakeDeps(
       (async (args) => {
         searches.push(args);
         const m = new RouteSearchMetrics();
-        m.walkA = 10;
-        m.walkB = 20;
-        return { plan: planOf([], 40, 48), metrics: m };
+        m.exactCandidates = 2;
+        return {
+          plan: planOf([], 40, 48),
+          metrics: m,
+          measured: { walkA: 10, walkB: 20, transferWon: true, collapseB: false },
+        };
       }),
     write: (r) => records.push(r),
     shouldStop: o.shouldStop ?? (() => false),
@@ -96,11 +99,16 @@ describe('runBench', () => {
     expect(deps.searches[0].origin?.lat).toEqual(35.6);
   });
 
-  it('指標と経路の要約をレコードに入れる', async () => {
+  it('指標・ベンチだけの計測・経路の要約をレコードに入れ、真偽は 0/1 にする', async () => {
     const deps = fakeDeps();
     await runBench(config, deps);
-    expect(deps.records[0].metrics?.['walkA']).toEqual(10);
-    expect(deps.records[0].metrics?.['walkB']).toEqual(20);
+    expect(deps.records[0].metrics).toMatchObject({
+      exactCandidates: 2,
+      walkA: 10,
+      walkB: 20,
+      transferWon: 1,
+      collapseB: 0,
+    });
     expect(deps.records[0].plan?.withinBudget).toBe(true);
     expect(deps.records[0].date).toEqual('2026-10-27');
   });

@@ -17,6 +17,7 @@ import { standardTotalMin } from '../bench-cases';
 import { runBench } from '../bench-runner';
 import { replayPairs } from '../od-pairs';
 import { localExactWalkMax, localRideDepartures } from './exact-replay';
+import { PackVerifier } from './pack-verifier';
 import { parseReplayArgs, replayUsage, type ReplayArgs } from './replay-args';
 import { isInitialQuery, ReplaySession, timedOutStatus, type ReplayEntry } from './replay-client';
 import type { ReplayRecord } from './replay-report';
@@ -109,6 +110,24 @@ export async function runReplay(args: ReplayArgs): Promise<number> {
       },
       search: async (planArgs) => {
         let metrics: RouteSearchMetrics | null = null;
+        const verifyClient = session.client();
+        const verifier = args.rideVerify
+          ? new PackVerifier(
+              new TransitApiClient({
+                transitClient: verifyClient,
+                transitBaseUrl: defaultTransitApiBaseUrl,
+              }),
+              (m) =>
+                console.error(
+                  `ride-mismatch ${JSON.stringify({
+                    pair: planArgs.destination,
+                    line: m.line,
+                    pack: [m.pack.from, m.pack.to, m.pack.dep, m.pack.arr],
+                    transit: [m.transit.from, m.transit.to, m.transit.dep, m.transit.arr],
+                  })}`,
+                ),
+            )
+          : null;
         const service = new SearchScopedRouteService(
           (cancellation) =>
             new TransitRouteService({
@@ -120,25 +139,20 @@ export async function runReplay(args: ReplayArgs): Promise<number> {
               clock: () => args.date,
               exactWalkMax: args.exactPacks !== null,
               rideDepartures: args.ridePacks !== null,
-              verifyRideDepartures: args.rideVerify,
+              onPackRide: verifier?.onPackRide,
               arrivalWave: args.arrivalWave,
-              onPackMismatch: (m) =>
-                console.error(
-                  `ride-mismatch ${JSON.stringify({
-                    pair: planArgs.destination,
-                    line: m.line,
-                    pack: [m.pack.from, m.pack.to, m.pack.dep, m.pack.arr],
-                    transit: [m.transit.from, m.transit.to, m.transit.dep, m.transit.arr],
-                  })}`,
-                ),
               deadline: new SearchDeadline(searchDeadlineBudget),
               onMetrics: (m) => {
                 metrics = m;
               },
             }),
         );
-        const plan = await service.plan(planArgs);
-        return { plan, metrics };
+        try {
+          const plan = await service.plan(planArgs);
+          return { plan, metrics, measured: await verifier?.settle() };
+        } finally {
+          verifyClient.close();
+        }
       },
       write: (record) => {
         const row: ReplayRecord = {
