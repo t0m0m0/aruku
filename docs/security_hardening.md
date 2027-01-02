@@ -109,7 +109,7 @@
   `localhost` を許可したキーが公開される。逆だと本番で地図だけが出ない）。
 - **プロキシ用キー**: 制限後も `placesProxy` / `googleWalkProxy` / `googleWalkMatrixProxy` / `exactWalkMax` が 200 を返すこと。
   API 制限を絞りすぎると上流が 403 を返すが、プロキシはこれを **502** に変換して上流ボディを素通しする
-  （`functions/src/index.ts` の `UPSTREAM_FAILED` 経路）。アプリ側からは「検索できない」としか見えず
+  （`functions/src/upstream.ts` の `UPSTREAM_FAILED` 経路）。アプリ側からは「検索できない」としか見えず
   原因が読めないため、構造化ログの `search_request`（`status="failure"`・`httpStatus=403`）で確認する
   （`docs/ops/observability.md` §2）。
 - 正規アプリからの地図表示・ルート検索が引き続き動作すること。

@@ -31,11 +31,10 @@ import {
   googleWalkMatrixProxy,
   googleWalkProxy,
   isAllowedOrigin,
-  MAX_RESPONSE_BYTES,
   placesProxy,
   resetRateLimit,
-  resetUpstreamCache,
 } from '../src/index';
+import { MAX_RESPONSE_BYTES, resetUpstreamCache } from '../src/upstream';
 
 function mockUpstream(body: unknown, statusCode = 200): void {
   httpsRequestMock.mockImplementation(

@@ -68,8 +68,8 @@ import {
   resetRateLimit as resetRateLimitFromIndex,
   verifyAppCheck,
   withRequestLatency,
-  resetUpstreamCache,
 } from '../src/index';
+import { resetUpstreamCache } from '../src/upstream';
 
 interface CapturedRes {
   statusCode?: number;

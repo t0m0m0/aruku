@@ -37,8 +37,8 @@ import {
   resetExactWalkMaxPacks,
   resetRateLimit,
   toMatrixElement,
-  resetUpstreamCache,
 } from '../src/index';
+import { resetUpstreamCache } from '../src/upstream';
 
 const PACK: TimetablePack = {
   format: PACK_FORMAT_VERSION,
