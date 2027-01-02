@@ -40,6 +40,8 @@ export const ja = {
     [state.today ? '今日' : null, date, state.selected ? '選択中' : null]
       .filter((part) => part !== null)
       .join('、'),
+  calendarLoading: 'カレンダーを読み込んでいます',
+  calendarUnavailable: 'カレンダーを読み込めませんでした。日付は左右のボタンで変えられます',
   calendarPreviousMonth: '前の月',
   calendarNextMonth: '次の月',
 
