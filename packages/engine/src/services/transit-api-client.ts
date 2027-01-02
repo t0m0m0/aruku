@@ -19,8 +19,6 @@ const avoidModesAllowBus = ['ferry', 'air'];
 
 const numItineraries = 5;
 
-const rideDepartureTimeout: Duration = seconds(3);
-
 const initialRetryBackoffMin: Duration = seconds(1);
 
 const initialRetryBackoffJitter: Duration = seconds(1);
@@ -71,7 +69,6 @@ export class TransitApiClient {
   private matrixCallCount = 0;
   private matrixElementCount = 0;
   private exactCallCount = 0;
-  private rideDepartureCallCount = 0;
 
   private guidanceDupCallCount = 0;
   private readonly guidanceKeys = new Set<string>();
@@ -117,10 +114,6 @@ export class TransitApiClient {
 
   get exactCalls(): number {
     return this.exactCallCount;
-  }
-
-  get rideDepartureCalls(): number {
-    return this.rideDepartureCallCount;
   }
 
   get hasTransitApi(): boolean {
@@ -275,28 +268,6 @@ export class TransitApiClient {
       departAt: formatJstInstant(departureAt),
       budgetMin: `${budgetMin}`,
     };
-  }
-
-  async fetchRideDeparture(
-    at: Date,
-    board: GeoPoint,
-    alight: GeoPoint,
-    names: { boardName: string; alightName: string; line: string },
-  ): Promise<JsonMap> {
-    const res = await this.fetchProxy(
-      'rideDepartures',
-      {
-        at: formatJstInstant(at),
-        board: `${dartDouble(board.lat)},${dartDouble(board.lng)}`,
-        alight: `${dartDouble(alight.lat)},${dartDouble(alight.lng)}`,
-        boardName: names.boardName,
-        alightName: names.alightName,
-        line: names.line,
-      },
-      () => this.rideDepartureCallCount++,
-      rideDepartureTimeout,
-    );
-    return decodeJsonMap(res);
   }
 
   private async fetchProxy(

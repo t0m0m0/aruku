@@ -52,8 +52,6 @@ export interface RouteServiceOptions {
 
   readonly exactWalkMax?: boolean;
 
-  readonly rideDepartures?: boolean;
-
   readonly createVariant?: () => SearchVariant;
 
   readonly onMetrics?: (metrics: RouteSearchMetrics) => void;
@@ -76,7 +74,6 @@ export function createRouteService(options: RouteServiceOptions): RouteService {
       proxyBaseUrl: options.proxyBaseUrl,
       cancellation,
       exactWalkMax: options.exactWalkMax ?? false,
-      rideDepartures: options.rideDepartures ?? false,
       variant: options.createVariant?.(),
       onMetrics: options.onMetrics,
       deadline: new SearchDeadline(searchDeadlineBudget),

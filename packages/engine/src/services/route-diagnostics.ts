@@ -277,18 +277,8 @@ export class RouteSearchMetrics {
 
   exactCalls = 0;
 
-  rideDepartureCalls = 0;
-
-  packBoardingLegs = 0;
-
   get httpRoundTrips(): number {
-    return (
-      this.guidanceCalls +
-      this.walkCalls +
-      this.matrixCalls +
-      this.exactCalls +
-      this.rideDepartureCalls
-    );
+    return this.guidanceCalls + this.walkCalls + this.matrixCalls + this.exactCalls;
   }
 
   recordSpeculationWaste(searches: readonly BoardSearchStats[]): void {
@@ -351,7 +341,6 @@ export class RouteSearchMetrics {
       `guidanceInitial=${this.guidanceInitial} guidanceArrival=${this.guidanceArrival} ` +
       `guidanceBoarding=${this.guidanceBoarding} guidanceNames=${this.guidanceNames} ` +
       `guidanceBoardSearch=${this.guidanceBoardSearch} guidanceBus=${this.guidanceBus} ` +
-      `rideDepartureCalls=${this.rideDepartureCalls} packBoardingLegs=${this.packBoardingLegs} ` +
       `arrivalWaveOutcome=${this.arrivalWaveOutcome ?? -1} ` +
       `arrivalWaveOptions=${this.arrivalWaveOptions} ` +
       `arrivalWaveBaseUsed=${flag(this.arrivalWaveBaseUsed)} ` +

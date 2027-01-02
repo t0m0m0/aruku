@@ -40,7 +40,6 @@ export const appStore = createAppStore(
       proxyBaseUrl: appConfig.proxyBaseUrl,
       appCheck,
       exactWalkMax: appConfig.exactWalkMax,
-      rideDepartures: appConfig.rideDepartures,
       onMetrics: (metrics) => void clientLog.send(routeMetricsEvent(metrics)),
     }),
     clientLog,

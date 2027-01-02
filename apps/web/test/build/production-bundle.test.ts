@@ -85,17 +85,6 @@ describe('本番バンドル', () => {
     ['A/B の選び直し', ['exactWalkMaxAb', 'onMeasured', 'transferWalk', 'sameStation']],
     ['録画・再生', ['recordForReplay', 'startReplay', 'replaying']],
     [
-      'パックの突き合わせ',
-      [
-        'verifyApi',
-        'verifyRideDepartures',
-        'onPackMismatch',
-        'packVerifiedLegs',
-        'packMismatchLegs',
-        'packUnverifiedLegs',
-      ],
-    ],
-    [
       'A/B の計測項目',
       [
         'walkA',

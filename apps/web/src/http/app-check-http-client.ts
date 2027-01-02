@@ -16,12 +16,7 @@ export interface AppCheckHttpClientOptions {
 
 const headerName = 'X-Firebase-AppCheck';
 
-const replayProtectedFunctions = new Set([
-  'placesProxy',
-  'googleWalkMatrixProxy',
-  'exactWalkMax',
-  'rideDepartures',
-]);
+const replayProtectedFunctions = new Set(['placesProxy', 'googleWalkMatrixProxy', 'exactWalkMax']);
 
 export class AppCheckHttpClient extends BaseHttpClient {
   constructor(
