@@ -37,8 +37,8 @@ function json(body: unknown, statusCode = 200): HttpResponse {
   };
 }
 
-function okPredictions(predictions: unknown[]): HttpResponse {
-  return json({ status: 'OK', predictions });
+function okPlaces(places: unknown[]): HttpResponse {
+  return json({ places });
 }
 
 function service(respond: (url: URL) => HttpResponse | Promise<HttpResponse>, proxyBaseUrl = base) {
@@ -48,7 +48,7 @@ function service(respond: (url: URL) => HttpResponse | Promise<HttpResponse>, pr
 
 describe('autocomplete のリクエスト', () => {
   it('placesProxy を autocomplete として叩く', async () => {
-    const { client, places } = service(() => okPredictions([]));
+    const { client, places } = service(() => okPlaces([]));
 
     await places.autocomplete('渋谷');
 
@@ -59,7 +59,7 @@ describe('autocomplete のリクエスト', () => {
   });
 
   it('日本語・日本国内に絞る', async () => {
-    const { client, places } = service(() => okPredictions([]));
+    const { client, places } = service(() => okPlaces([]));
 
     await places.autocomplete('渋谷');
 
@@ -69,7 +69,7 @@ describe('autocomplete のリクエスト', () => {
   });
 
   it('現在地が分かるときだけ位置バイアスを渡す', async () => {
-    const { client, places } = service(() => okPredictions([]));
+    const { client, places } = service(() => okPlaces([]));
 
     await places.autocomplete('渋谷', new GeoPoint(35.6, 139.7));
     await places.autocomplete('渋谷');
@@ -84,7 +84,7 @@ describe('autocomplete のリクエスト', () => {
   });
 
   it('ベース URL の末尾スラッシュを重ねない', async () => {
-    const { client, places } = service(() => okPredictions([]), `${base}///`);
+    const { client, places } = service(() => okPlaces([]), `${base}///`);
 
     await places.autocomplete('渋谷');
 
@@ -94,7 +94,7 @@ describe('autocomplete のリクエスト', () => {
 
 describe('autocomplete の中止 (#488)', () => {
   it('渡した signal を client へ渡す', async () => {
-    const { client, places } = service(() => okPredictions([]));
+    const { client, places } = service(() => okPlaces([]));
     const aborter = new AbortController();
 
     await places.autocomplete('渋谷', null, aborter.signal);
@@ -113,7 +113,7 @@ describe('autocomplete の中止 (#488)', () => {
   });
 
   it('fetchLatLng には要求単位の中止を渡さない', async () => {
-    const { client, places } = service(() => json({ status: 'NOT_FOUND' }));
+    const { client, places } = service(() => json({ location: null }));
 
     await places.fetchLatLng('p1');
 
@@ -122,66 +122,29 @@ describe('autocomplete の中止 (#488)', () => {
 });
 
 describe('autocomplete の応答', () => {
-  it('terms の先頭を名称、description のカンマ以降を住所にする', async () => {
+  it('候補の ID・名称・住所を取り込む', async () => {
     const { places } = service(() =>
-      okPredictions([
-        {
-          place_id: 'p1',
-          description: 'ハチ公前, 日本、東京都渋谷区',
-          terms: [{ value: 'ハチ公前' }, { value: '東京都渋谷区' }],
-        },
-      ]),
+      okPlaces([{ placeId: 'p1', name: 'ハチ公前', address: '日本、東京都渋谷区' }]),
     );
 
-    const [p] = await places.autocomplete('ハチ');
-
-    expect(p.placeId).toBe('p1');
-    expect(p.name).toBe('ハチ公前');
-    expect(p.address).toBe('日本、東京都渋谷区');
+    await expect(places.autocomplete('ハチ')).resolves.toEqual([
+      { placeId: 'p1', name: 'ハチ公前', address: '日本、東京都渋谷区', distanceMeters: null },
+    ]);
   });
 
-  it('terms が無ければ description を名称にする', async () => {
-    const { places } = service(() => okPredictions([{ place_id: 'p1', description: '渋谷駅' }]));
-
-    const [p] = await places.autocomplete('渋谷');
-
-    expect(p.name).toBe('渋谷駅');
-  });
-
-  it('カンマが無い description は丸ごと住所にする', async () => {
-    const { places } = service(() => okPredictions([{ place_id: 'p1', description: '渋谷駅' }]));
-
-    const [p] = await places.autocomplete('渋谷');
-
-    expect(p.address).toBe('渋谷駅');
-  });
-
-  it('カンマが末尾でも落ちず、住所は空になる', async () => {
-    const { places } = service(() => okPredictions([{ place_id: 'p1', description: '渋谷駅,' }]));
+  it('住所の無い候補は、名称を繰り返さず空のまま渡す', async () => {
+    const { places } = service(() => okPlaces([{ placeId: 'p1', name: '渋谷駅', address: '' }]));
 
     const [p] = await places.autocomplete('渋谷');
 
     expect(p.address).toBe('');
   });
 
-  it('カンマ直後の空白の有無に依らず住所を切り出す', async () => {
+  it('distanceMeters を整数の距離として取り込む', async () => {
     const { places } = service(() =>
-      okPredictions([
-        { place_id: 'p1', description: 'A,東京都' },
-        { place_id: 'p2', description: 'B,   東京都' },
-      ]),
-    );
-
-    const list = await places.autocomplete('x');
-
-    expect(list.map((p) => p.address)).toEqual(['東京都', '東京都']);
-  });
-
-  it('distance_meters を距離として取り込む', async () => {
-    const { places } = service(() =>
-      okPredictions([
-        { place_id: 'p1', description: 'A,東京', distance_meters: 320.7 },
-        { place_id: 'p2', description: 'B,東京' },
+      okPlaces([
+        { placeId: 'p1', name: 'A', address: '東京', distanceMeters: 320.7 },
+        { placeId: 'p2', name: 'B', address: '東京' },
       ]),
     );
 
@@ -191,28 +154,23 @@ describe('autocomplete の応答', () => {
     expect(list[1].distanceMeters).toBeNull();
   });
 
-  it('ZERO_RESULTS は候補なしであって失敗ではない', async () => {
-    const { places } = service(() => json({ status: 'ZERO_RESULTS' }));
+  it('空の候補は失敗ではない', async () => {
+    const { places } = service(() => okPlaces([]));
 
     await expect(places.autocomplete('xyzzy')).resolves.toEqual([]);
   });
 
-  it('OK でも ZERO_RESULTS でもないステータスは例外にする', async () => {
-    const { places } = service(() => json({ status: 'REQUEST_DENIED' }));
+  it.each([{}, null, { places: 'x' }])(
+    '候補の配列が無い応答 %j は、候補なしに見せず例外にする',
+    async (body) => {
+      const { places } = service(() => json(body));
 
-    await expect(places.autocomplete('渋谷')).rejects.toThrow(
-      new PlacesException('REQUEST_DENIED'),
-    );
-  });
-
-  it('オブジェクトでない応答は status の無い応答として例外にする', async () => {
-    const { places } = service(() => json(null));
-
-    await expect(places.autocomplete('渋谷')).rejects.toThrow(new PlacesException('undefined'));
-  });
+      await expect(places.autocomplete('渋谷')).rejects.toThrow(new PlacesException('UNREADABLE'));
+    },
+  );
 
   it('HTTP が 200 でなければ例外にする', async () => {
-    const { places } = service(() => json({ status: 'OK' }, 503));
+    const { places } = service(() => json({}, 503));
 
     await expect(places.autocomplete('渋谷')).rejects.toThrow(new PlacesException('HTTP 503'));
   });
@@ -227,13 +185,7 @@ describe('autocomplete の応答', () => {
 
   it('マルチバイトの応答を UTF-8 として読む', async () => {
     const { places } = service(() =>
-      okPredictions([
-        {
-          place_id: 'p1',
-          description: '代々木公園, 東京都渋谷区',
-          terms: [{ value: '代々木公園' }],
-        },
-      ]),
+      okPlaces([{ placeId: 'p1', name: '代々木公園', address: '東京都渋谷区' }]),
     );
 
     const [p] = await places.autocomplete('代々木');
@@ -245,12 +197,7 @@ describe('autocomplete の応答', () => {
 
 describe('fetchLatLng', () => {
   it('placesProxy を details として叩く', async () => {
-    const { client, places } = service(() =>
-      json({
-        status: 'OK',
-        result: { geometry: { location: { lat: 35.6, lng: 139.7 } } },
-      }),
-    );
+    const { client, places } = service(() => json({ location: { lat: 35.6, lng: 139.7 } }));
 
     await places.fetchLatLng('p1');
 
@@ -260,24 +207,19 @@ describe('fetchLatLng', () => {
   });
 
   it('座標を返す', async () => {
-    const { places } = service(() =>
-      json({
-        status: 'OK',
-        result: { geometry: { location: { lat: 35.6, lng: 139.7 } } },
-      }),
-    );
+    const { places } = service(() => json({ location: { lat: 35.6, lng: 139.7 } }));
 
     await expect(places.fetchLatLng('p1')).resolves.toEqual(new GeoPoint(35.6, 139.7));
   });
 
-  it('OK 以外は座標なしとして null にする', async () => {
-    const { places } = service(() => json({ status: 'NOT_FOUND' }));
+  it('座標が見つからなければ null にする', async () => {
+    const { places } = service(() => json({ location: null }));
 
     await expect(places.fetchLatLng('p1')).resolves.toBeNull();
   });
 
-  it('OK でも座標が欠けていれば null にする', async () => {
-    const { places } = service(() => json({ status: 'OK', result: {} }));
+  it('座標が欠けていれば null にする', async () => {
+    const { places } = service(() => json({ location: { lat: 35.6 } }));
 
     await expect(places.fetchLatLng('p1')).resolves.toBeNull();
   });
@@ -289,7 +231,7 @@ describe('fetchLatLng', () => {
   });
 
   it('HTTP が 200 でなければ例外にする', async () => {
-    const { places } = service(() => json({ status: 'OK' }, 500));
+    const { places } = service(() => json({}, 500));
 
     await expect(places.fetchLatLng('p1')).rejects.toThrow(new PlacesException('HTTP 500'));
   });

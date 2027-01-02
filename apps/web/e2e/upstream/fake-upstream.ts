@@ -19,7 +19,7 @@ export interface FakePlace {
   readonly placeId: string;
   readonly name: string;
 
-  readonly description: string;
+  readonly address: string;
   readonly lat: number;
   readonly lng: number;
 }
@@ -104,24 +104,12 @@ function placesResponse(url: URL, places: readonly FakePlace[]): unknown {
   if (action === 'details') {
     const id = url.searchParams.get('place_id');
     const place = places.find((p) => p.placeId === id);
-    if (place === undefined) return { status: 'NOT_FOUND' };
-    return {
-      status: 'OK',
-      result: { geometry: { location: { lat: place.lat, lng: place.lng } } },
-    };
+    return { location: place === undefined ? null : { lat: place.lat, lng: place.lng } };
   }
 
   const input = url.searchParams.get('input') ?? '';
-  const hits = places.filter((p) => p.name.includes(input) || p.description.includes(input));
-  if (hits.length === 0) return { status: 'ZERO_RESULTS', predictions: [] };
-  return {
-    status: 'OK',
-    predictions: hits.map((p) => ({
-      place_id: p.placeId,
-      description: p.description,
-      terms: [{ value: p.name }],
-    })),
-  };
+  const hits = places.filter((p) => p.name.includes(input) || p.address.includes(input));
+  return { places: hits.map(({ placeId, name, address }) => ({ placeId, name, address })) };
 }
 
 function guidanceResponse(url: URL): unknown {
