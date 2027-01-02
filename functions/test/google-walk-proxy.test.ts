@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildRoutesWalkBody } from '../src/index';
+import { buildRoutesWalkBody } from '../src/google-routes';
 
 describe('buildRoutesWalkBody', () => {
   it('origin/destination を latLng で、travelMode を WALK で含める', () => {

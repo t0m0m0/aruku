@@ -10,7 +10,7 @@ import { verifyAppCheck } from './app-check';
 import { CLIENT_LOG_MAX_BYTES, parseClientLog } from './client-log';
 import { asRecord, isRecord } from './json';
 import { toPlaceLocation, toPlaceSuggestions } from './places-response';
-import { checkRateLimit, RATE_LIMIT, WALK_RATE_LIMIT } from './rate-limiter';
+import { checkRateLimit, RATE_LIMIT } from './rate-limiter';
 import { logClientLog, logExactWalkMax } from './metrics';
 import { refreshTimetablePacks as refreshPacks } from './timetable-pack/refresh';
 import { createScanDaySource } from './timetable-pack/load';
@@ -21,7 +21,18 @@ import {
   type MatrixElement,
 } from './exact-walk-max';
 import { handleCors } from './cors';
-import { parsePoint, type LatLng } from './geo';
+import { handleGoogleWalk } from './endpoints/google-walk';
+import { handleGoogleWalkMatrix } from './endpoints/google-walk-matrix';
+import type { LatLng } from './geo';
+import {
+  buildRoutesMatrixBody,
+  isRoutesMatrixSuccessBody,
+  matrixCacheKey,
+  ROUTES_MATRIX_FIELD_MASK,
+  ROUTES_MATRIX_URL,
+  toWaypoint,
+} from './google-routes';
+import { getMapsApiKey, mapsKeySecret, rateLimitHmacKeySecret } from './params';
 import { clientIp, queryParam } from './request';
 import { withRequestLatency } from './request-latency';
 import { callUpstream, fetchUpstream, UPSTREAM_FAILED, UpstreamError } from './upstream';
@@ -40,108 +51,11 @@ initializeApp();
 
 setGlobalOptions({ region: 'asia-northeast1', maxInstances: 10 });
 
-const mapsKeySecret = defineSecret('GOOGLE_MAPS_API_KEY');
-const rateLimitHmacKeySecret = defineSecret('RATE_LIMIT_HMAC_KEY');
-
-function getMapsApiKey(): string {
-  if (process.env.FUNCTIONS_EMULATOR === 'true') {
-    return process.env.GOOGLE_MAPS_API_KEY ?? '';
-  }
-  return mapsKeySecret.value();
-}
+const googleProxySecrets = [mapsKeySecret, rateLimitHmacKeySecret];
 
 const PLACES_AUTOCOMPLETE_NEW_URL = 'https://places.googleapis.com/v1/places:autocomplete';
 const PLACES_DETAILS_NEW_BASE = 'https://places.googleapis.com/v1/places';
 const PLACES_BIAS_RADIUS_M = 50000;
-
-const ROUTES_COMPUTE_URL = 'https://routes.googleapis.com/directions/v2:computeRoutes';
-const ROUTES_FIELD_MASK = 'routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration';
-
-const ROUTES_MATRIX_URL = 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix';
-const ROUTES_MATRIX_FIELD_MASK = 'originIndex,destinationIndex,duration,distanceMeters';
-export const MATRIX_MAX_ELEMENTS = 25;
-
-function parseWaypoint(value: string | undefined): { latitude: number; longitude: number } | null {
-  const point = parsePoint(value);
-  return point === null ? null : toWaypoint(point);
-}
-
-export function buildRoutesWalkBody(
-  start: { latitude: number; longitude: number },
-  goal: { latitude: number; longitude: number },
-): string {
-  return JSON.stringify({
-    origin: { location: { latLng: start } },
-    destination: { location: { latLng: goal } },
-    travelMode: 'WALK',
-  });
-}
-
-export function parseLatLngList(
-  value: string | undefined,
-): { latitude: number; longitude: number }[] | null {
-  if (typeof value !== 'string' || value.length === 0) return null;
-  const out: { latitude: number; longitude: number }[] = [];
-  for (const part of value.split(';')) {
-    const point = parseWaypoint(part);
-    if (!point) return null;
-    out.push(point);
-  }
-  return out.length > 0 ? out : null;
-}
-
-export function matrixElementCount(originCount: number, destinationCount: number): number {
-  return originCount * destinationCount;
-}
-
-export function buildRoutesMatrixBody(
-  origins: { latitude: number; longitude: number }[],
-  destinations: { latitude: number; longitude: number }[],
-): string {
-  return JSON.stringify({
-    origins: origins.map((latLng) => ({
-      waypoint: { location: { latLng } },
-    })),
-    destinations: destinations.map((latLng) => ({
-      waypoint: { location: { latLng } },
-    })),
-    travelMode: 'WALK',
-  });
-}
-
-const COORD_KEY_DECIMALS = 5;
-
-function roundCoordKey(n: number): number {
-  const factor = 10 ** COORD_KEY_DECIMALS;
-  return Math.round(n * factor) / factor;
-}
-
-function coordKey(p: { latitude: number; longitude: number }): string {
-  return `${roundCoordKey(p.latitude)},${roundCoordKey(p.longitude)}`;
-}
-
-function walkCacheKey(
-  start: { latitude: number; longitude: number },
-  goal: { latitude: number; longitude: number },
-): string {
-  return `routes-walk:${coordKey(start)};${coordKey(goal)}`;
-}
-
-function matrixCacheKey(
-  origins: { latitude: number; longitude: number }[],
-  destinations: { latitude: number; longitude: number }[],
-): string {
-  return `routes-matrix:${origins.map(coordKey).join(';')}|${destinations.map(coordKey).join(';')}`;
-}
-
-function isRoutesWalkSuccessBody(data: unknown): boolean {
-  const record = asRecord(data);
-  return record?.['error'] == null || record['routes'] != null;
-}
-
-function isRoutesMatrixSuccessBody(data: unknown): data is unknown[] {
-  return Array.isArray(data);
-}
 
 function parseLatLon(
   query: Record<string, unknown>,
@@ -161,7 +75,7 @@ function buildLocationBias(
 }
 
 export const placesProxy = onRequest(
-  { secrets: [mapsKeySecret, rateLimitHmacKeySecret] },
+  { secrets: googleProxySecrets },
   withRequestLatency('placesProxy', async (req, res) => {
     if (handleCors(req, res)) return;
 
@@ -246,115 +160,11 @@ export const placesProxy = onRequest(
   }),
 );
 
-export const googleWalkProxy = onRequest(
-  { secrets: [mapsKeySecret, rateLimitHmacKeySecret] },
-  withRequestLatency('googleWalkProxy', async (req, res) => {
-    if (handleCors(req, res)) return;
-
-    if (!(await verifyAppCheck(req, res, { endpoint: 'googleWalkProxy' }))) return;
-
-    if (!(await checkRateLimit(clientIp(req), WALK_RATE_LIMIT))) {
-      res.status(429).json({ error: 'Too many requests' });
-      return;
-    }
-
-    const start = parseWaypoint(queryParam(req.query, 'start'));
-    const goal = parseWaypoint(queryParam(req.query, 'goal'));
-
-    if (!start || !goal) {
-      res.status(400).json({ error: "start and goal are required as 'lat,lng'" });
-      return;
-    }
-
-    const data = await fetchUpstream(
-      res,
-      'googleWalkProxy',
-      'routes-walk',
-      ROUTES_COMPUTE_URL,
-      'POST',
-      {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': getMapsApiKey(),
-        'X-Goog-FieldMask': ROUTES_FIELD_MASK,
-      },
-      buildRoutesWalkBody(start, goal),
-      isRoutesWalkSuccessBody,
-      walkCacheKey(start, goal),
-    );
-    if (data === UPSTREAM_FAILED) return;
-
-    if (!isRoutesWalkSuccessBody(data)) {
-      console.error(
-        '[googleWalkProxy] Routes API error:',
-        JSON.stringify(asRecord(data)?.['error']),
-      );
-      res.status(502).json(data);
-      return;
-    }
-
-    res.json(data);
-  }),
-);
+export const googleWalkProxy = onRequest({ secrets: googleProxySecrets }, handleGoogleWalk);
 
 export const googleWalkMatrixProxy = onRequest(
-  { secrets: [mapsKeySecret, rateLimitHmacKeySecret] },
-  withRequestLatency('googleWalkMatrixProxy', async (req, res) => {
-    if (handleCors(req, res)) return;
-
-    if (!(await verifyAppCheck(req, res, { endpoint: 'googleWalkMatrixProxy' }))) return;
-
-    if (!(await checkRateLimit(clientIp(req), WALK_RATE_LIMIT))) {
-      res.status(429).json({ error: 'Too many requests' });
-      return;
-    }
-
-    const origins = parseLatLngList(queryParam(req.query, 'origins'));
-    const destinations = parseLatLngList(queryParam(req.query, 'destinations'));
-
-    if (!origins || !destinations) {
-      res.status(400).json({
-        error: "origins and destinations are required as ';'-separated 'lat,lng'",
-      });
-      return;
-    }
-
-    const elements = matrixElementCount(origins.length, destinations.length);
-    if (elements > MATRIX_MAX_ELEMENTS) {
-      res.status(400).json({
-        error: `too many elements: ${elements} > ${MATRIX_MAX_ELEMENTS}`,
-      });
-      return;
-    }
-
-    const data = await fetchUpstream(
-      res,
-      'googleWalkMatrixProxy',
-      'routes-matrix',
-      ROUTES_MATRIX_URL,
-      'POST',
-      {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': getMapsApiKey(),
-        'X-Goog-FieldMask': ROUTES_MATRIX_FIELD_MASK,
-      },
-      buildRoutesMatrixBody(origins, destinations),
-      isRoutesMatrixSuccessBody,
-      matrixCacheKey(origins, destinations),
-    );
-    if (data === UPSTREAM_FAILED) return;
-
-    if (!isRoutesMatrixSuccessBody(data)) {
-      const record = asRecord(data);
-      console.error(
-        '[googleWalkMatrixProxy] Routes API non-array response:',
-        JSON.stringify(record?.['error'] ?? data),
-      );
-      res.status(502).json(data);
-      return;
-    }
-
-    res.json(data);
-  }),
+  { secrets: googleProxySecrets },
+  handleGoogleWalkMatrix,
 );
 
 const odptCenterKeySecret = defineSecret('ODPT_CENTER_KEY');
@@ -437,8 +247,6 @@ export function resetExactWalkMaxPacks(): void {
   scanDay = newScanDaySource();
 }
 
-const toWaypoint = ({ lat, lng }: LatLng) => ({ latitude: lat, longitude: lng });
-
 const EXACT_MATRIX_FIELD_MASK = `${ROUTES_MATRIX_FIELD_MASK},status,condition`;
 
 function isExactMatrixSuccessBody(data: unknown): data is unknown[] {
@@ -492,7 +300,7 @@ function integerOrZero(v: unknown): number {
 }
 
 export const exactWalkMax = onRequest(
-  { secrets: [mapsKeySecret, rateLimitHmacKeySecret], memory: '1GiB' },
+  { secrets: googleProxySecrets, memory: '1GiB' },
   withRequestLatency('exactWalkMax', async (req, res) => {
     if (handleCors(req, res)) return;
 

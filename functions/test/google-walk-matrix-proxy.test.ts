@@ -5,7 +5,7 @@ import {
   matrixElementCount,
   MATRIX_MAX_ELEMENTS,
   parseLatLngList,
-} from '../src/index';
+} from '../src/google-routes';
 
 describe('parseLatLngList', () => {
   it("セミコロン区切りの 'lat,lng' を waypoint 配列へ変換する", () => {
