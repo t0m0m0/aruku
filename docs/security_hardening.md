@@ -182,7 +182,7 @@ Firebase 自身も「replay protection は往復が増えるため、**特に機
 
 #### クライアントとサーバーの対応
 
-- サーバー: `shouldConsumeAppCheckToken()`（`functions/src/index.ts`）
+- サーバー: `shouldConsumeAppCheckToken()`（`functions/src/app-check.ts`）
 - クライアント: `AppCheckHttpClient.requiresLimitedUseToken()`（`apps/web/src/http/app-check-http-client.ts`）
 
 **この2つは厳密に一致させること。** ずれは両方向とも実害がある。
@@ -411,7 +411,7 @@ Origin ヘッダの無いリクエスト（モバイル・curl）はサーバー
 
 ### 許可する Origin
 
-`isAllowedOrigin()`（`functions/src/index.ts`）が判定する。
+`isAllowedOrigin()`（`functions/src/cors.ts`）が判定する。
 
 | Origin | 用途 |
 | --- | --- |
@@ -441,7 +441,7 @@ Origin ヘッダの無いリクエスト（モバイル・curl）はサーバー
 
 ### 配信ドメインを変えるとき
 
-`CORS_ALLOWED_HOST`（`functions/src/index.ts`）を変更し、`functions/test/handler-integration.test.ts`
+`CORS_ALLOWED_HOST`（`functions/src/cors.ts`）を変更し、`functions/test/handler-integration.test.ts`
 の「Origin 許可リスト」の許可・拒否ケースを併せて更新する。① の地図表示用キーの
 HTTP リファラ制限（配信ドメインのみ）も同じタイミングで直す。
 

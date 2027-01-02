@@ -113,7 +113,7 @@ npm --prefix apps/web run dev
 > 要ります。ブラウザやポートを問わず同じ値を使いたいときだけ、登録した値を
 > `VITE_APP_CHECK_DEBUG_TOKEN` に置きます。**デバッグトークンはコミットしないこと。**
 
-**ローカルのエミュレータなら App Check は要りません。** `functions/src/index.ts` の
+**ローカルのエミュレータなら App Check は要りません。** `functions/src/app-check.ts` の
 `verifyAppCheck` は `FUNCTIONS_EMULATOR` が立っているとき検証ごとスキップし、
 プロキシの CORS 許可リスト（`isAllowedOrigin`）は `localhost` / `127.0.0.1` を
 任意のポートで許可しています（プリフライト対応済み）。

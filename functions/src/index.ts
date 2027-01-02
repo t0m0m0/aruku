@@ -1,18 +1,17 @@
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { onRequest, Request } from 'firebase-functions/v2/https';
+import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
-import { Response } from 'express';
 import { initializeApp } from 'firebase-admin/app';
-import { getAppCheck } from 'firebase-admin/app-check';
 import { getStorage } from 'firebase-admin/storage';
 
+import { verifyAppCheck } from './app-check';
 import { CLIENT_LOG_MAX_BYTES, parseClientLog } from './client-log';
 import { asRecord, isRecord } from './json';
 import { toPlaceLocation, toPlaceSuggestions } from './places-response';
 import { checkRateLimit, RATE_LIMIT, WALK_RATE_LIMIT } from './rate-limiter';
-import { logAppCheckDenied, logClientLog, logExactWalkMax, logRequestLatency } from './metrics';
+import { logClientLog, logExactWalkMax } from './metrics';
 import { refreshTimetablePacks as refreshPacks } from './timetable-pack/refresh';
 import { createScanDaySource } from './timetable-pack/load';
 import {
@@ -21,7 +20,10 @@ import {
   type ScanStage,
   type MatrixElement,
 } from './exact-walk-max';
+import { handleCors } from './cors';
 import { parsePoint, type LatLng } from './geo';
+import { clientIp, queryParam } from './request';
+import { withRequestLatency } from './request-latency';
 import { callUpstream, fetchUpstream, UPSTREAM_FAILED, UpstreamError } from './upstream';
 
 export {
@@ -58,11 +60,6 @@ const ROUTES_FIELD_MASK = 'routes.polyline.encodedPolyline,routes.distanceMeters
 const ROUTES_MATRIX_URL = 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix';
 const ROUTES_MATRIX_FIELD_MASK = 'originIndex,destinationIndex,duration,distanceMeters';
 export const MATRIX_MAX_ELEMENTS = 25;
-
-function queryParam(query: Record<string, unknown>, name: string): string | undefined {
-  const value = query[name];
-  return typeof value === 'string' ? value : undefined;
-}
 
 function parseWaypoint(value: string | undefined): { latitude: number; longitude: number } | null {
   const point = parsePoint(value);
@@ -137,80 +134,6 @@ function matrixCacheKey(
   return `routes-matrix:${origins.map(coordKey).join(';')}|${destinations.map(coordKey).join(';')}`;
 }
 
-const TRUSTED_PROXY_HOPS = 1;
-
-export function clientIp(req: Request): string {
-  const fwd = req.headers['x-forwarded-for'];
-  const chain =
-    typeof fwd === 'string'
-      ? fwd.split(',')
-      : Array.isArray(fwd)
-        ? fwd.flatMap((v) => v.split(','))
-        : [];
-  const trusted = chain.map((s) => s.trim()).filter((s) => s.length > 0);
-  if (trusted.length >= TRUSTED_PROXY_HOPS) {
-    return trusted[trusted.length - TRUSTED_PROXY_HOPS];
-  }
-  return req.ip ?? 'unknown';
-}
-
-const DEFAULT_APP_CHECK_CONSUME_ENDPOINTS = [
-  'placesProxy',
-  'googleWalkMatrixProxy',
-  'exactWalkMax',
-];
-
-export function shouldConsumeAppCheckToken(endpoint: string): boolean {
-  const configured = process.env.APP_CHECK_CONSUME_ENDPOINTS;
-  const endpoints =
-    configured === undefined
-      ? DEFAULT_APP_CHECK_CONSUME_ENDPOINTS
-      : configured
-          .split(',')
-          .map((e) => e.trim())
-          .filter((e) => e.length > 0);
-  return endpoints.includes(endpoint);
-}
-
-const appCheckMsByRes = new WeakMap<object, number>();
-
-export async function verifyAppCheck(
-  req: Request,
-  res: Response,
-  opts: { endpoint?: string } = {},
-): Promise<boolean> {
-  if (process.env.FUNCTIONS_EMULATOR === 'true') return true;
-  const endpoint = opts.endpoint ?? 'unknown';
-  const consume = shouldConsumeAppCheckToken(endpoint);
-  const token = req.header('X-Firebase-AppCheck');
-  if (token === undefined || token === '') {
-    console.warn('AppCheck: token missing');
-    logAppCheckDenied({ endpoint, reason: 'missing' });
-    res.status(401).json({ error: 'App Check token missing' });
-    return false;
-  }
-  const start = Date.now();
-  try {
-    const result = consume
-      ? await getAppCheck().verifyToken(token, { consume: true })
-      : await getAppCheck().verifyToken(token);
-    if (consume && result.alreadyConsumed === true) {
-      console.warn('AppCheck: token already consumed (replay)');
-      logAppCheckDenied({ endpoint, reason: 'replayed' });
-      res.status(401).json({ error: 'App Check token already consumed' });
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.warn('AppCheck: token invalid', e);
-    logAppCheckDenied({ endpoint, reason: 'invalid' });
-    res.status(401).json({ error: 'App Check token invalid' });
-    return false;
-  } finally {
-    appCheckMsByRes.set(res, Date.now() - start);
-  }
-}
-
 function isRoutesWalkSuccessBody(data: unknown): boolean {
   const record = asRecord(data);
   return record?.['error'] == null || record['routes'] != null;
@@ -218,40 +141,6 @@ function isRoutesWalkSuccessBody(data: unknown): boolean {
 
 function isRoutesMatrixSuccessBody(data: unknown): data is unknown[] {
   return Array.isArray(data);
-}
-
-const CORS_ALLOWED_HOST = 'aruku.pages.dev';
-const CORS_ALLOWED_DEV_HOSTS = new Set(['localhost', '127.0.0.1']);
-const CORS_PREFLIGHT_MAX_AGE_S = 3600;
-
-export function isAllowedOrigin(origin: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(origin);
-  } catch {
-    return false;
-  }
-  if (url.origin !== origin) return false;
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
-  if (CORS_ALLOWED_DEV_HOSTS.has(url.hostname)) return true;
-  if (url.protocol !== 'https:') return false;
-  return url.hostname === CORS_ALLOWED_HOST || url.hostname.endsWith(`.${CORS_ALLOWED_HOST}`);
-}
-
-function handleCors(req: Request, res: Response, method: 'GET' | 'POST' = 'GET'): boolean {
-  res.set('Vary', 'Origin');
-  const origin = req.header('Origin');
-  if (origin !== undefined && isAllowedOrigin(origin)) {
-    res.set('Access-Control-Allow-Origin', origin);
-  }
-
-  if (req.method !== 'OPTIONS') return false;
-
-  res.set('Access-Control-Allow-Methods', method);
-  res.set('Access-Control-Allow-Headers', 'Content-Type, X-Firebase-AppCheck');
-  res.set('Access-Control-Max-Age', String(CORS_PREFLIGHT_MAX_AGE_S));
-  res.status(204).send('');
-  return true;
 }
 
 function parseLatLon(
@@ -269,33 +158,6 @@ function buildLocationBias(
   const center = parseLatLon(query);
   if (!center) return undefined;
   return { circle: { center, radius: PLACES_BIAS_RADIUS_M } };
-}
-
-type RawHandler = (req: Request, res: Response) => void | Promise<void>;
-
-export function withRequestLatency(endpoint: string, handler: RawHandler): RawHandler {
-  return async (req, res) => {
-    const start = Date.now();
-    let threw = false;
-    try {
-      await handler(req, res);
-    } catch (e) {
-      threw = true;
-      throw e;
-    } finally {
-      if (req.method !== 'OPTIONS') {
-        const written = typeof res.statusCode === 'number' ? res.statusCode : 200;
-        const appCheckMs = appCheckMsByRes.get(res);
-        appCheckMsByRes.delete(res);
-        logRequestLatency({
-          endpoint,
-          totalLatencyMs: Date.now() - start,
-          httpStatus: threw && written < 400 ? 500 : written,
-          appCheckMs,
-        });
-      }
-    }
-  };
 }
 
 export const placesProxy = onRequest(

@@ -66,9 +66,9 @@ import {
   googleWalkProxy,
   placesProxy,
   resetRateLimit as resetRateLimitFromIndex,
-  verifyAppCheck,
-  withRequestLatency,
 } from '../src/index';
+import { verifyAppCheck } from '../src/app-check';
+import { withRequestLatency } from '../src/request-latency';
 import { resetUpstreamCache } from '../src/upstream';
 
 interface CapturedRes {

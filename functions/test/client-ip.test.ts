@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Request } from 'firebase-functions/v2/https';
 
-import { clientIp } from '../src/index';
+import { clientIp } from '../src/request';
 
 function makeReq(opts: { forwardedFor?: string | string[]; ip?: string }): Request {
   const headers: Record<string, string | string[] | undefined> = {};

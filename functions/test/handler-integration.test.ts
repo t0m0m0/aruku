@@ -30,10 +30,10 @@ import {
   checkRateLimit,
   googleWalkMatrixProxy,
   googleWalkProxy,
-  isAllowedOrigin,
   placesProxy,
   resetRateLimit,
 } from '../src/index';
+import { isAllowedOrigin } from '../src/cors';
 import { MAX_RESPONSE_BYTES, resetUpstreamCache } from '../src/upstream';
 
 function mockUpstream(body: unknown, statusCode = 200): void {
