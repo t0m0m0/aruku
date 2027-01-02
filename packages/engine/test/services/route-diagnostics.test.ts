@@ -330,9 +330,6 @@ describe('RouteSearchMetrics.toLogLine', () => {
     m.guidanceBus = 0;
     m.rideDepartureCalls = 2;
     m.packBoardingLegs = 3;
-    m.packVerifiedLegs = 2;
-    m.packMismatchLegs = 1;
-    m.packUnverifiedLegs = 0;
     m.walkCalls = 10;
     m.matrixCalls = 2;
     m.matrixElements = 31;
@@ -347,14 +344,6 @@ describe('RouteSearchMetrics.toLogLine', () => {
     m.exactCandidates = 3;
     m.exactCapped = true;
     m.exactWon = true;
-    m.walkA = 70;
-    m.walkB = 86;
-    m.walkBPrime = 90;
-    m.transferCandidates = 3;
-    m.transferDropped = 1;
-    m.transferWon = true;
-    m.collapseB = false;
-    m.abMs = 450;
     m.guidanceMs = 1200;
     m.hybridMs = 500;
     m.enrichMs = 2600;
@@ -408,13 +397,10 @@ describe('RouteSearchMetrics.toLogLine', () => {
         'guidanceInitial=1 guidanceArrival=1 guidanceBoarding=0 guidanceNames=0 ' +
         'guidanceBoardSearch=1 guidanceBus=0 ' +
         'rideDepartureCalls=2 packBoardingLegs=3 ' +
-        'packVerifiedLegs=2 packMismatchLegs=1 packUnverifiedLegs=0 ' +
         'arrivalWaveOutcome=0 arrivalWaveOptions=2 ' +
         'arrivalWaveBaseUsed=1 arrivalWaveWon=1 ' +
         'exactMs=800 exactCandidates=3 exactCapped=1 exactWon=1 ' +
-        'coveredBase=1 walkA=70 walkB=86 ' +
-        'walkBPrime=90 transferCandidates=3 transferDropped=1 transferWon=1 ' +
-        'collapseB=0 abMs=450 ' +
+        'coveredBase=1 ' +
         'guidanceMs=1200 hybridMs=500 enrichMs=2600 boardSearchMs=3400 ' +
         'boardSearchRounds=3 boardSearchScanCount=63 boardSearchBest=25 ' +
         'boardSearchTruncated=1 boardSearchProbeFailed=1 ' +
@@ -593,13 +579,10 @@ describe('RouteSearchMetrics.toLogLine', () => {
         'guidanceInitial=0 guidanceArrival=0 guidanceBoarding=0 guidanceNames=0 ' +
         'guidanceBoardSearch=0 guidanceBus=0 ' +
         'rideDepartureCalls=0 packBoardingLegs=0 ' +
-        'packVerifiedLegs=0 packMismatchLegs=0 packUnverifiedLegs=0 ' +
         'arrivalWaveOutcome=-1 arrivalWaveOptions=0 ' +
         'arrivalWaveBaseUsed=0 arrivalWaveWon=0 ' +
         'exactMs=0 exactCandidates=-1 exactCapped=0 exactWon=0 ' +
-        'coveredBase=0 walkA=-1 walkB=-1 ' +
-        'walkBPrime=-1 transferCandidates=-1 transferDropped=0 transferWon=0 ' +
-        'collapseB=-1 abMs=0 ' +
+        'coveredBase=0 ' +
         'guidanceMs=0 hybridMs=0 enrichMs=0 boardSearchMs=0 ' +
         'boardSearchRounds=0 boardSearchScanCount=0 boardSearchBest=-1 ' +
         'boardSearchTruncated=0 boardSearchProbeFailed=0 ' +
@@ -637,7 +620,7 @@ describe('RouteSearchMetrics.toLogLine', () => {
   });
 });
 
-describe('RouteSearchMetrics: 厳密走査の A/B (#462)', () => {
+describe('RouteSearchMetrics: 厳密走査 (#462)', () => {
   it('coveredBase は厳密走査が候補を1件以上返した検索だけ立つ', () => {
     const covered = (n: number): boolean =>
       cascade(new RouteSearchMetrics(), (m) => {
@@ -646,16 +629,6 @@ describe('RouteSearchMetrics: 厳密走査の A/B (#462)', () => {
     expect(covered(-1)).toBe(false);
     expect(covered(0)).toBe(false);
     expect(covered(1)).toBe(true);
-  });
-
-  it('collapseB は B を選び直していなければ -1、選び直せば 0/1', () => {
-    const line = (c: boolean | null): string =>
-      cascade(new RouteSearchMetrics(), (m) => {
-        m.collapseB = c;
-      }).toLogLine();
-    expect(line(null)).toContain('collapseB=-1');
-    expect(line(false)).toContain('collapseB=0');
-    expect(line(true)).toContain('collapseB=1');
   });
 });
 

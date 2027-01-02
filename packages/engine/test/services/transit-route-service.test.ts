@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { ExactWalkAb, type ExactWalkAbMeasurements } from '../../src/bench/exact-walk-ab';
 import type { JsonMap } from '../../src/json';
 import { GeoPoint } from '../../src/models/geo-point';
 import { RouteSegment, SegmentType, type RoutePlan } from '../../src/models/route-plan';
@@ -21,7 +22,10 @@ import {
 import { RouteException } from '../../src/services/route-service';
 import { SearchDeadline } from '../../src/services/search-deadline';
 import { TransitCorridor, TransitOption } from '../../src/services/transit-plan-parser';
-import { TransitRouteService } from '../../src/services/transit-route-service';
+import {
+  TransitRouteService,
+  type TransitRouteServiceInit,
+} from '../../src/services/transit-route-service';
 import { dateTime, seconds } from '../../src/time';
 import { dartDouble } from '../support/dart-number';
 import { deferred } from '../support/deferred';
@@ -374,10 +378,22 @@ const familyB = (): JsonMap => ({
   },
 });
 
+type AbMetrics = RouteSearchMetrics & ExactWalkAbMeasurements;
+
+const abWiring = (
+  onMetrics: ((metrics: AbMetrics) => void) | undefined,
+): Pick<TransitRouteServiceInit, 'variant' | 'onMetrics'> => {
+  let measured: ExactWalkAbMeasurements | null = null;
+  return {
+    variant: new ExactWalkAb((m) => (measured = m)),
+    onMetrics: (m) => onMetrics?.(Object.assign(m, measured!)),
+  };
+};
+
 const service = (
   client: HttpClient,
   o: {
-    onMetrics?: (metrics: RouteSearchMetrics) => void;
+    onMetrics?: (metrics: AbMetrics) => void;
     arrivalWaveGrace?: number | null;
     clock?: () => Date;
     exactWalkMax?: boolean;
@@ -392,12 +408,13 @@ const service = (
     transitBaseUrl: transitBase,
     proxyBaseUrl: proxyBase,
     clock: o.clock ?? (() => dateTime(2026, 6, 27, 9, 0)),
-    onMetrics: o.onMetrics,
     arrivalWaveGrace: o.arrivalWaveGrace,
     exactWalkMax: o.exactWalkMax,
     exactWalkMaxGrace: o.exactWalkMaxGrace,
-    exactWalkMaxAb: o.exactWalkMaxAb,
     arrivalWave: o.arrivalWave,
+    ...(o.exactWalkMaxAb === true
+      ? abWiring(o.onMetrics)
+      : { onMetrics: o.onMetrics as TransitRouteServiceInit['onMetrics'] }),
   });
 
 const origin = new GeoPoint(35.68, 139.76);
@@ -1657,7 +1674,7 @@ describe('plan: 乗車駅探索の実測駆動（#137 主因）', () => {
   });
 
   it('A/B 計測 (#462): A の board-search が崩壊を解いても、厳密走査の手柄にしない', async () => {
-    let captured: RouteSearchMetrics | null = null;
+    let captured: AbMetrics | null = null;
     const svc = service(inflatedFromMock(), {
       exactWalkMaxAb: true,
       onMetrics: (m) => (captured = m),
@@ -4215,15 +4232,16 @@ describe('plan: 時刻なしハイブリッドの実発車時刻検証（approac
         },
         close: () => night.close(),
       };
-      let captured: RouteSearchMetrics | null = null;
+      let captured: AbMetrics | null = null;
       await new TransitRouteService({
         transitClient: client,
         proxyClient: client,
         transitBaseUrl: transitBase,
         proxyBaseUrl: proxyBase,
         clock: () => dateTime(2026, 6, 27, 2, 0),
-        exactWalkMaxAb,
-        onMetrics: (m) => (captured = m),
+        ...(exactWalkMaxAb
+          ? abWiring((m) => (captured = m))
+          : { onMetrics: (m) => (captured = m as AbMetrics) }),
       }).plan({
         destination: '終着駅',
         destinationLatLng: goal6,
@@ -4257,15 +4275,16 @@ describe('plan: 時刻なしハイブリッドの実発車時刻検証（approac
         },
         close: () => night.close(),
       };
-      let captured: RouteSearchMetrics | null = null;
+      let captured: AbMetrics | null = null;
       await new TransitRouteService({
         transitClient: client,
         proxyClient: client,
         transitBaseUrl: transitBase,
         proxyBaseUrl: proxyBase,
         clock: () => dateTime(2026, 6, 27, 2, 0),
-        exactWalkMaxAb,
-        onMetrics: (m) => (captured = m),
+        ...(exactWalkMaxAb
+          ? abWiring((m) => (captured = m))
+          : { onMetrics: (m) => (captured = m as AbMetrics) }),
       }).plan({
         destination: '終着駅',
         destinationLatLng: goal6,
@@ -6135,7 +6154,7 @@ describe('plan: 候補間並列の例外境界と共有レッグ (#316)', () => 
         if (path.includes('guidance/plan')) return json(body);
         return json({}, 404);
       });
-      let captured: RouteSearchMetrics | null = null;
+      let captured: AbMetrics | null = null;
       await service(client, { exactWalkMaxAb, onMetrics: (m) => (captured = m) }).plan({
         destination: '目的地',
         destinationLatLng: g,
@@ -7031,10 +7050,8 @@ describe('plan: 厳密走査の候補 exactWalkMax (#460)', () => {
   });
 
   describe('同じ実行の中の A/B 計測 exactWalkMaxAb (#462)', () => {
-    const runAb = async (
-      client: HttpClient,
-    ): Promise<{ plan: RoutePlan; m: RouteSearchMetrics }> => {
-      let captured: RouteSearchMetrics | null = null;
+    const runAb = async (client: HttpClient): Promise<{ plan: RoutePlan; m: AbMetrics }> => {
+      let captured: AbMetrics | null = null;
       const plan = await service(client, {
         exactWalkMaxAb: true,
         onMetrics: (m) => (captured = m),
@@ -7110,7 +7127,7 @@ describe('plan: 厳密走査の候補 exactWalkMax (#460)', () => {
 
     it('A は厳密走査の応答を待たずに選定まで走る（待ちを A の所要へ混ぜない）', async () => {
       const gate = deferred<HttpResponse>();
-      let captured: RouteSearchMetrics | null = null;
+      let captured: AbMetrics | null = null;
       const client = mockClient((url) => {
         const path = url.pathname;
         if (path.includes('exactWalkMax')) return gate.promise;
@@ -7141,7 +7158,7 @@ describe('plan: 厳密走査の候補 exactWalkMax (#460)', () => {
     });
 
     it('A の駅名復元は A の所要に入り、B の駅名復元は abMs に入る', async () => {
-      let captured: RouteSearchMetrics | null = null;
+      let captured: AbMetrics | null = null;
       let departures = 0;
       const client = mockClient(async (url) => {
         const path = url.pathname;
@@ -7385,21 +7402,10 @@ describe('plan: 厳密走査の候補 exactWalkMax (#460)', () => {
         expect(m.walkBPrime).toEqual(m.walkB);
       });
 
-      it('1行ログに出す', async () => {
-        const { m } = await runAb(
-          exactMock({ onExact: () => json(withTransfer(transferCandidate())) }),
-        );
-
-        expect(m.toLogLine()).toContain(
-          'walkBPrime=88 transferCandidates=1 transferDropped=0 transferWon=1',
-        );
-      });
-
       it('A/B モードでなければ乗換つきの候補を読まず、経路にも出さない', async () => {
-        let captured: RouteSearchMetrics | null = null;
         const plan = await service(
           exactMock({ onExact: () => json(withTransfer(transferCandidate())) }),
-          { exactWalkMax: true, onMetrics: (m) => (captured = m) },
+          { exactWalkMax: true },
         ).plan({
           destination: '目的地',
           destinationLatLng: g,
@@ -7409,32 +7415,8 @@ describe('plan: 厳密走査の候補 exactWalkMax (#460)', () => {
           originName: '出発',
         });
 
-        const m = captured!;
         expect(rides(plan)).toEqual(['厳密線']);
-        expect(m.walkBPrime).toEqual(-1);
-        expect(m.transferCandidates).toEqual(-1);
-        expect(m.transferWon).toBe(false);
       });
-    });
-
-    it('A/B モードでなければ walkA・walkB は -1、collapseB は null', async () => {
-      let captured: RouteSearchMetrics | null = null;
-      await service(exactMock({ onExact: () => json(winning()) }), {
-        exactWalkMax: true,
-        onMetrics: (m) => (captured = m),
-      }).plan({
-        destination: '目的地',
-        destinationLatLng: g,
-        departure: new TimeValue({ h: 9, m: 0 }),
-        arrival: new TimeValue({ h: 10, m: 40 }),
-        origin: o,
-        originName: '出発',
-      });
-      const m = captured!;
-      expect(m.walkA).toEqual(-1);
-      expect(m.walkB).toEqual(-1);
-      expect(m.collapseB).toBeNull();
-      expect(m.abMs).toEqual(0);
     });
   });
 });

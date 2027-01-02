@@ -157,6 +157,8 @@ node scripts/replay-report.mjs .replay/base.jsonl .replay/ride.jsonl
 `--ride-verify` なしと同じ。食い違いの中身（行き先・路線・パックと Transit の駅と発着）は、stderr に
 `ride-mismatch {...}` の 1 行ずつで出る。
 
+- 数えるのはハーネス側（`apps/web/src/bench/replay/pack-verifier.ts`）。`--engine` に #566 より前のエンジンを
+  渡すと、パックで確定した区間が知らされず 3 つとも 0 になる
 - 比べるのは、Transit が同じ路線で、その時刻に乗れる列車を返した区間だけ。無ければ、別の路線や
   乗れない列車と比べず「確定できず」に数える
 - 突き合わせは検索とは別の Transit のクライアント（キャッシュも締め切りも別）で、検索と並行して走る。

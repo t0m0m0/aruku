@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ReplayingTransitApiClient } from '../../src/bench/replaying-transit-api-client';
 import { GeoPoint } from '../../src/models/geo-point';
 import { CancellationToken, SearchCanceledException } from '../../src/services/cancellation';
 import {
@@ -728,24 +729,6 @@ describe('fetchExactWalkMax (#460)', () => {
     expect(captured.searchParams.has('transfers')).toBe(false);
   });
 
-  it('乗換つきの候補を求めるときだけ transfers=1 を送る（#484）', async () => {
-    let captured!: URL;
-    const c = client(
-      mockClient((url) => {
-        captured = url;
-        return jsonResponse({ candidates: [] });
-      }),
-    );
-    await c.fetchExactWalkMax(
-      new GeoPoint(35.1, 139.2),
-      new GeoPoint(35.3, 139.4),
-      dateTime(2026, 6, 27, 9, 5),
-      90,
-      { transfers: true },
-    );
-    expect(captured.searchParams.get('transfers')).toEqual('1');
-  });
-
   it('JST 以外の端末でも、選んだ壁時計を JST の時刻として送る（§4 #121）', async () => {
     const departAt = await inTimeZone('UTC', async () => {
       let captured!: URL;
@@ -1199,17 +1182,16 @@ class CountingClient implements HttpClient {
   }
 }
 
-describe('記録と再生 recordForReplay (#462)', () => {
+describe('記録と再生 ReplayingTransitApiClient (#462)', () => {
   const a = new GeoPoint(35.1, 139.2);
   const b = new GeoPoint(35.3, 139.4);
   const replaying = (c: HttpClient, cancellation?: CancellationToken) =>
-    new TransitApiClient({
+    new ReplayingTransitApiClient({
       transitClient: c,
       proxyClient: c,
       transitBaseUrl: transitBase,
       proxyBaseUrl: proxyBase,
       cancellation,
-      recordForReplay: true,
     });
 
   it('再生中は記録済みの要求を投げず、記録した失敗をそのまま返す', async () => {
@@ -1262,5 +1244,18 @@ describe('記録と再生 recordForReplay (#462)', () => {
     c.startReplay();
     await c.fetchWalkRoute(a, b);
     expect(calls).toEqual(2);
+  });
+
+  it('厳密走査には乗換つきの候補も求める（#484）', async () => {
+    let captured!: URL;
+    const c = replaying(
+      mockClient((url) => {
+        captured = url;
+        return jsonResponse({ candidates: [] });
+      }),
+    );
+    await c.fetchExactWalkMax(a, b, dateTime(2026, 6, 27, 9, 5), 90);
+    expect(captured.searchParams.get('transfers')).toEqual('1');
+    expect(captured.searchParams.get('budgetMin')).toEqual('90');
   });
 });

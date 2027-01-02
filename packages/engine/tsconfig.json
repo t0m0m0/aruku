@@ -15,6 +15,7 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
     "noEmit": true,
+    "allowJs": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },

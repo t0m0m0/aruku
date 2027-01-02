@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { ExactWalkAb, type ExactWalkAbMeasurements } from '@aruku/engine/bench/exact-walk-ab';
 import { GeoPoint } from '@aruku/engine/models/geo-point';
 import type { RouteSearchMetrics } from '@aruku/engine/services/route-diagnostics';
 import { TransitApiClient } from '@aruku/engine/services/transit-api-client';
@@ -24,11 +25,15 @@ if (!import.meta.env.DEV) throw new Error('ベンチ画面は開発時だけ使�
 const appCheck = initializeFirebaseAppCheck();
 
 let lastMetrics: RouteSearchMetrics | null = null;
+let lastAb: ExactWalkAbMeasurements | null = null;
 const routeService = createRouteService({
   transitBaseUrl: appConfig.transitApiBaseUrl,
   proxyBaseUrl: appConfig.proxyBaseUrl,
   appCheck,
-  exactWalkMaxAb: true,
+  createVariant: () =>
+    new ExactWalkAb((measured) => {
+      lastAb = measured;
+    }),
   onMetrics: (m) => {
     lastMetrics = m;
   },
@@ -69,8 +74,9 @@ const run = (date: Date, hooks: BenchHooks): Promise<void> =>
       pause: () => new Promise((resolve) => setTimeout(resolve, pauseBetweenSearchesMs)),
       search: async (args) => {
         lastMetrics = null;
+        lastAb = null;
         const plan = await routeService.plan(args);
-        return { plan, metrics: lastMetrics };
+        return { plan, metrics: lastMetrics, measured: lastAb };
       },
     },
   );

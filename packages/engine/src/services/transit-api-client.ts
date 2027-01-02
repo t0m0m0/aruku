@@ -2,7 +2,7 @@ import { dartDouble } from '../dart-number';
 import { isRecord, type JsonMap } from '../json';
 import type { GeoPoint } from '../models/geo-point';
 import { withTimeout } from '../promises';
-import { SearchCanceledException, type CancellationToken } from './cancellation';
+import type { CancellationToken } from './cancellation';
 import {
   ClientException,
   TimeoutException,
@@ -41,8 +41,12 @@ export interface TransitApiClientInit {
   cancellation?: CancellationToken | null;
 
   deadline?: SearchDeadline;
+}
 
-  recordForReplay?: boolean;
+export interface RequestOptions {
+  deadlineApplies?: boolean;
+  timeout?: Duration;
+  onIssued?: () => void;
 }
 
 export class TransitApiClient {
@@ -53,14 +57,6 @@ export class TransitApiClient {
     this.proxyBase = stripTrailingSlashes(init.proxyBaseUrl ?? '');
     this.cancellation = init.cancellation ?? null;
     this.deadline = init.deadline ?? SearchDeadline.none();
-    this.recorded = init.recordForReplay === true ? new Map() : null;
-  }
-
-  private readonly recorded: Map<string, Promise<HttpResponse>> | null;
-  private replaying = false;
-
-  startReplay(): void {
-    this.replaying = true;
   }
 
   private readonly transit: HttpClient | null;
@@ -258,20 +254,27 @@ export class TransitApiClient {
     goal: GeoPoint,
     departureAt: Date,
     budgetMin: number,
-    { transfers = false }: { transfers?: boolean } = {},
   ): Promise<JsonMap> {
     const res = await this.fetchProxy(
       'exactWalkMax',
-      {
-        origin: `${dartDouble(origin.lat)},${dartDouble(origin.lng)}`,
-        goal: `${dartDouble(goal.lat)},${dartDouble(goal.lng)}`,
-        departAt: formatJstInstant(departureAt),
-        budgetMin: `${budgetMin}`,
-        ...(transfers ? { transfers: '1' } : {}),
-      },
+      this.exactWalkMaxParams(origin, goal, departureAt, budgetMin),
       () => this.exactCallCount++,
     );
     return decodeJsonMap(res);
+  }
+
+  protected exactWalkMaxParams(
+    origin: GeoPoint,
+    goal: GeoPoint,
+    departureAt: Date,
+    budgetMin: number,
+  ): Record<string, string> {
+    return {
+      origin: `${dartDouble(origin.lat)},${dartDouble(origin.lng)}`,
+      goal: `${dartDouble(goal.lat)},${dartDouble(goal.lng)}`,
+      departAt: formatJstInstant(departureAt),
+      budgetMin: `${budgetMin}`,
+    };
   }
 
   async fetchRideDeparture(
@@ -313,33 +316,10 @@ export class TransitApiClient {
     return res;
   }
 
-  private getOrTimeout(
+  protected async getOrTimeout(
     client: HttpClient | null,
     uri: URL,
-    options: { deadlineApplies?: boolean; timeout?: Duration; onIssued?: () => void },
-  ): Promise<HttpResponse> {
-    const recorded = this.recorded;
-    if (recorded === null) return this.issue(client, uri, options);
-    const key = uri.href;
-    const replayed = this.replaying ? recorded.get(key) : undefined;
-    if (replayed !== undefined) {
-      this.cancellation?.throwIfCanceled();
-      return replayed;
-    }
-    const outcome = this.issue(client, uri, options);
-    outcome.then(
-      () => recorded.set(key, outcome),
-      (error: unknown) => {
-        if (!(error instanceof SearchCanceledException)) recorded.set(key, outcome);
-      },
-    );
-    return outcome;
-  }
-
-  private async issue(
-    client: HttpClient | null,
-    uri: URL,
-    options: { deadlineApplies?: boolean; timeout?: Duration; onIssued?: () => void },
+    options: RequestOptions,
   ): Promise<HttpResponse> {
     this.cancellation?.throwIfCanceled();
     const remaining =

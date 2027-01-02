@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TimeoutException } from '@aruku/engine/services/http-client';
 import { proxyRequestTimeout, transitRequestTimeout } from '@aruku/engine/services/route-service';
 import { CancellationToken } from '@aruku/engine/services/cancellation';
+import { ExactWalkAb } from '@aruku/engine/bench/exact-walk-ab';
 import { GeoPoint } from '@aruku/engine/models/geo-point';
 import { TimeValue } from '@aruku/engine/models/time-value';
 
@@ -194,7 +195,7 @@ describe('createRouteService', () => {
       transitBaseUrl: 'https://api.transit.example',
       proxyBaseUrl: 'https://proxy.example',
       appCheck,
-      exactWalkMaxAb: true,
+      createVariant: () => new ExactWalkAb(() => undefined),
       fetch: async (url) => {
         urls.push(url);
         return new Response('{}', { status: 200 });

@@ -261,22 +261,6 @@ export class RouteSearchMetrics {
 
   exactWon = false;
 
-  walkA = -1;
-
-  walkB = -1;
-
-  walkBPrime = -1;
-
-  transferCandidates = -1;
-
-  transferDropped = 0;
-
-  transferWon = false;
-
-  collapseB: boolean | null = null;
-
-  abMs = 0;
-
   get coveredBase(): boolean {
     return this.exactCandidates > 0;
   }
@@ -296,12 +280,6 @@ export class RouteSearchMetrics {
   rideDepartureCalls = 0;
 
   packBoardingLegs = 0;
-
-  packVerifiedLegs = 0;
-
-  packMismatchLegs = 0;
-
-  packUnverifiedLegs = 0;
 
   get httpRoundTrips(): number {
     return (
@@ -374,18 +352,13 @@ export class RouteSearchMetrics {
       `guidanceBoarding=${this.guidanceBoarding} guidanceNames=${this.guidanceNames} ` +
       `guidanceBoardSearch=${this.guidanceBoardSearch} guidanceBus=${this.guidanceBus} ` +
       `rideDepartureCalls=${this.rideDepartureCalls} packBoardingLegs=${this.packBoardingLegs} ` +
-      `packVerifiedLegs=${this.packVerifiedLegs} packMismatchLegs=${this.packMismatchLegs} ` +
-      `packUnverifiedLegs=${this.packUnverifiedLegs} ` +
       `arrivalWaveOutcome=${this.arrivalWaveOutcome ?? -1} ` +
       `arrivalWaveOptions=${this.arrivalWaveOptions} ` +
       `arrivalWaveBaseUsed=${flag(this.arrivalWaveBaseUsed)} ` +
       `arrivalWaveWon=${flag(this.arrivalWaveWon)} ` +
       `exactMs=${this.exactMs} exactCandidates=${this.exactCandidates} ` +
       `exactCapped=${flag(this.exactCapped)} exactWon=${flag(this.exactWon)} ` +
-      `coveredBase=${flag(this.coveredBase)} walkA=${this.walkA} walkB=${this.walkB} ` +
-      `walkBPrime=${this.walkBPrime} transferCandidates=${this.transferCandidates} ` +
-      `transferDropped=${this.transferDropped} transferWon=${flag(this.transferWon)} ` +
-      `collapseB=${this.collapseB === null ? -1 : flag(this.collapseB)} abMs=${this.abMs} ` +
+      `coveredBase=${flag(this.coveredBase)} ` +
       `guidanceMs=${this.guidanceMs} hybridMs=${this.hybridMs} enrichMs=${this.enrichMs} ` +
       `boardSearchMs=${this.boardSearchMs} ` +
       `boardSearchRounds=${this.boardSearchRounds} ` +

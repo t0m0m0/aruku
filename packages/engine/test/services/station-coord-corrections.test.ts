@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
+import audit from '../../scripts/station-coord-audit.json';
+import {
+  renderStationCoordAudit,
+  renderStationCoordTable,
+} from '../../scripts/station-coord-output.mjs';
 import { GeoPoint } from '../../src/models/geo-point';
 import { haversineKm } from '../../src/services/hybrid-route-selector';
 import { correctStationCoord } from '../../src/services/station-coord-corrections';
@@ -29,9 +36,27 @@ describe('correctStationCoord（#515）', () => {
   });
 });
 
+const auditedRows = () =>
+  audit.rows.map((row, i) => ({ ...row, to: [...stationCoordTable[i].to] }));
+
 describe('stationCoordTable', () => {
+  it('補正の行と監査用の行は、同じ順で同じずれた座標を指す', () => {
+    expect(audit.rows.map((r) => r.from)).toEqual(stationCoordTable.map((r) => [...r.from]));
+  });
+
+  it('コミットした補正表と監査表は、生成スクリプトの出力そのまま', () => {
+    const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const table = read('../../src/services/station-coord-table.ts');
+    const commit = /commit ([0-9a-f]{40})/.exec(table)![1];
+
+    expect(renderStationCoordTable(auditedRows(), commit)).toEqual(table);
+    expect(renderStationCoordAudit(auditedRows())).toEqual(
+      read('../../scripts/station-coord-audit.json'),
+    );
+  });
+
   it('どの行も、ずれが補正の対象とする幅（500m 超・5km 以下）に収まり、offsetM と一致する', () => {
-    for (const row of stationCoordTable) {
+    for (const row of auditedRows()) {
       const m =
         haversineKm(new GeoPoint(row.from[0], row.from[1]), new GeoPoint(row.to[0], row.to[1])) *
         1000;

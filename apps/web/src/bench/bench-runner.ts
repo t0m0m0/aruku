@@ -5,7 +5,13 @@ import type { PlanArgs } from '@aruku/engine/services/route-service';
 import { dateTime } from '@aruku/engine/time';
 
 import { budgetFor, dayOffsetBetween, timeValuesFor, type BenchSlot } from './bench-cases';
-import { parseMetricsLine, summarizePlan, wallClockDate, type BenchRecord } from './bench-record';
+import {
+  measuredFields,
+  parseMetricsLine,
+  summarizePlan,
+  wallClockDate,
+  type BenchRecord,
+} from './bench-record';
 import type { OdPair } from './od-pairs';
 
 export interface BenchConfig {
@@ -18,7 +24,11 @@ export interface BenchConfig {
 
 export interface BenchDeps {
   calibrate: (pair: OdPair, departureAt: Date) => Promise<number | null>;
-  search: (args: PlanArgs) => Promise<{ plan: RoutePlan; metrics: RouteSearchMetrics | null }>;
+  search: (args: PlanArgs) => Promise<{
+    plan: RoutePlan;
+    metrics: RouteSearchMetrics | null;
+    measured?: object | null;
+  }>;
   write: (record: BenchRecord) => void;
   shouldStop: () => boolean;
   onProgress?(done: number, total: number): void;
@@ -81,7 +91,7 @@ export async function runBench(config: BenchConfig, deps: BenchDeps): Promise<vo
             slot,
             budgetMin,
           );
-          const { plan, metrics } = await deps.search({
+          const { plan, metrics, measured } = await deps.search({
             destination: pair.destination.name,
             destinationLatLng: new GeoPoint(pair.destination.lat, pair.destination.lng),
             origin: new GeoPoint(pair.origin.lat, pair.origin.lng),
@@ -89,7 +99,10 @@ export async function runBench(config: BenchConfig, deps: BenchDeps): Promise<vo
             departure,
             arrival,
           });
-          record.metrics = metrics === null ? null : parseMetricsLine(metrics.toLogLine());
+          record.metrics =
+            metrics === null
+              ? null
+              : { ...parseMetricsLine(metrics.toLogLine()), ...measuredFields(measured ?? {}) };
           record.plan = summarizePlan(plan, departureAt);
         } catch (error) {
           record.error = String(error);

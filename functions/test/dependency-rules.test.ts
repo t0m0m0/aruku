@@ -70,9 +70,26 @@ describe('依存ルール（dependency-cruiser）', () => {
     });
   });
 
+  it('engine の本番コードが engine の bench を import すると違反になる', () => {
+    expect(violations).toContainEqual({
+      rule: 'engine-production-not-to-bench',
+      from: 'packages/engine/src/imports-bench.ts',
+      to: 'packages/engine/src/bench/variant.ts',
+    });
+  });
+
+  it('web の本番コードが engine の bench を import すると違反になる', () => {
+    expect(violations).toContainEqual({
+      rule: 'web-production-not-to-bench',
+      from: 'apps/web/src/imports-engine-bench.ts',
+      to: 'packages/engine/src/bench/variant.ts',
+    });
+  });
+
   it('bench 自身とテストが bench を import するのは違反にならない', () => {
     expect(rulesOf('apps/web/src/bench/runner.ts')).toEqual([]);
     expect(rulesOf('apps/web/test/bench/runner-check.ts')).toEqual([]);
+    expect(rulesOf('packages/engine/src/bench/variant.ts')).toEqual([]);
   });
 
   it('型だけの import を含む循環も違反になる', () => {
@@ -88,7 +105,9 @@ describe('依存ルール（dependency-cruiser）', () => {
     expect(violations.map((v) => v.rule).sort()).toEqual([
       'engine-not-to-apps-or-functions',
       'engine-not-to-apps-or-functions',
+      'engine-production-not-to-bench',
       'no-circular',
+      'web-production-not-to-bench',
       'web-production-not-to-bench',
     ]);
   });

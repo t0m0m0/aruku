@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { exactWalkTransferCandidates } from '../../src/bench/exact-walk-transfer-candidates';
 import { GeoPoint } from '../../src/models/geo-point';
 import { SegmentType } from '../../src/models/route-plan';
-import {
-  exactWalkCandidates,
-  exactWalkTransferCandidates,
-  timetableSources,
-} from '../../src/services/exact-walk-candidates';
+import { exactWalkCandidates, timetableSources } from '../../src/services/exact-walk-candidates';
 import { haversineKm } from '../../src/services/hybrid-route-selector';
 import { firstMissedTransit } from '../../src/services/route-plan-builder';
 import { dateTime } from '../../src/time';
